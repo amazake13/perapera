@@ -1,7 +1,7 @@
 """CAT-Translate の ONNX（onnxruntime-genai）を、元の transformers 版と突き合わせる（CI の export-cat.yml）。
 
-1. トークン列：元の tokenizer.json を tokenizers で読んで、チャットの形（onnx_genai.CAT_CHAT。transformers の
-   apply_chat_template の文字列と同じ）を encode したものと、og で encode したものが同じか。
+1. チャットの形：transformers の apply_chat_template の文字列が、アプリの形（onnx_genai.CAT_CHAT）と同じか。
+   トークン列はどちらも元の tokenizer.json を tokenizers で読んで作る（og.Tokenizer は使わない。onnx_genai の説明）。
    transformers 5.26 の AutoTokenizer は、このモデルの tokenizer を1文字ずつに分けてしまう（"Translate" が
    T・r・a…。tokenizers と sentencepiece はどちらも 24 トークンで一致）ので、トークン列は transformers で作らない。
 2. 訳文：同じプロンプトを両方で貪欲に訳し、一致した数と、文字の一致率（difflib）を出す。

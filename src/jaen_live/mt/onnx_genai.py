@@ -3,15 +3,18 @@
 LlamaClient と同じ chat(prompt, slot) -> (訳文, timings) を持つので、Translator はそのまま使える。
 API は onnxruntime-genai 0.20.0 の Python バインディングの定義（docstring）と、書き出しに使う
 models/builder.py（genai_config.json の search の項目）で確かめた：
-- og.Config(フォルダ) → og.Model(config)、og.Tokenizer(model)
+- og.Config(フォルダ) → og.Model(config)
 - og.GeneratorParams(model).set_search_options(...)：キーは genai_config.json の search と同じ
 - og.Generator(model, params).append_tokens(ids) のあと、is_done() まで generate_next_token() → get_next_tokens()
+
+トークン化は og.Tokenizer を使わず、元の tokenizer.json を tokenizers で読む。og 0.20 の Tokenizer は、この
+モデルの tokenizer.json で文を細かく分けすぎる（24 トークンの文が 58 トークン）。tokenizers は sentencepiece と
+同じ 24 トークンになる（docs/step11_report.md）。transformers 5.26 の AutoTokenizer も1文字ずつに分けてしまう。
 
 デコードは貪欲。CAT-Translate の generation_config に do_sample がなく、カードの例も既定（貪欲）のまま。
 チャットの形は CAT-Translate（sarashina2.2 と同じテンプレート）：<|user|>{本文}</s><|assistant|>。
 BOS は付けない（tokenizer_config の add_bos_token が false で、テンプレートにも bos_token がない）。
-この形を og で encode したものが transformers の apply_chat_template と同じになることは、
-tools/check_cat_onnx.py で確かめる。
+この形の文字列が transformers の apply_chat_template と同じになることは、tools/check_cat_onnx.py で確かめる。
 
 device：cpu（既定）/ cuda（Linux + NVIDIA。onnxruntime-genai-cuda と、-e cuda で書き出したモデルが要る。
 未確認）/ dml（Windows の DirectML。未確認）。
@@ -54,19 +57,23 @@ class GenaiClient:
 
     def start(self) -> None:
         import onnxruntime_genai as og
+        from tokenizers import Tokenizer
 
-        if not (self.path / "genai_config.json").exists():
+        config = self.path / "genai_config.json"
+        if not config.exists():
             raise FileNotFoundError(f"translation model not found: {self.path}")
         self.og = og
+        self.tokenizer = Tokenizer.from_file(str(self.path / "tokenizer.json"))
+        eos = json.loads(config.read_text(encoding="utf-8"))["model"]["eos_token_id"]
+        self.eos = set(eos if isinstance(eos, list) else [eos])
         self.model = load_model(self.path, self.device, self.threads)
-        self.tokenizer = og.Tokenizer(self.model)
-        self.eos = set(int(t) for t in np.atleast_1d(self.tokenizer.eos_token_ids))
 
     def stop(self) -> None:
         self.model = self.tokenizer = None
 
     def encode(self, prompt: str) -> np.ndarray:
-        return self.tokenizer.encode(self.chat_format.format(prompt))
+        ids = self.tokenizer.encode(self.chat_format.format(prompt), add_special_tokens=False).ids
+        return np.array(ids, dtype=np.int32)
 
     def generate(self, ids: np.ndarray, max_tokens: int | None = None) -> tuple[list[int], dict]:
         og = self.og
@@ -89,4 +96,4 @@ class GenaiClient:
 
     def chat(self, prompt: str, slot: int | None = None) -> tuple[str, dict]:
         out, timings = self.generate(self.encode(prompt))
-        return self.tokenizer.decode(np.array(out, dtype=np.int32)).strip(), timings
+        return self.tokenizer.decode(out, skip_special_tokens=True).strip(), timings

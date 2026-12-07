@@ -1,6 +1,7 @@
 # CAT-Translate（cyberagent、MIT）を onnxruntime-genai の int4（CPU 用）に書き出す（ステップ11）。
 # 3.3b は書き出しの途中で fp32 の重み（13.4 GB）をメモリに広げるので、16 GB の Mac ではなくここで作る。
-# 結果は artifact に置く（HF には手元から上げる）。tools/check_cat_onnx.py で元の transformers 版と突き合わせる。
+# 結果は下書き（draft）のリリースに置く（公開されない。artifact より手元へ速く落とせる。2 GB を超えるファイルは
+# 分けて置き、SHA256SUMS で確かめる）。tools/check_cat_onnx.py で元の transformers 版と突き合わせる。
 name: export-cat
 
 on:
@@ -14,7 +15,7 @@ on:
         default: k_quant_mixed
 
 permissions:
-  contents: read
+  contents: write  # 下書きのリリースを作る
 
 jobs:
   export:
@@ -70,12 +71,21 @@ jobs:
           cp $W/src/LICENSE $OUT/LICENSE
           ls -la $OUT && du -sh $OUT
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: CAT-Translate-${{ matrix.size }}-onnx-int4
-          path: /mnt/cat/out/
-          compression-level: 0
-          retention-days: 7
+      - name: Upload to a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          OUT=$W/out/CAT-Translate-$SIZE-onnx-int4
+          TAG=cat-onnx-$SIZE-${{ github.run_id }}
+          mkdir -p $W/rel
+          (cd $OUT && sha256sum * > $W/rel/SHA256SUMS)
+          for f in $OUT/*; do
+            n=$(basename $f)
+            if [ $(stat -c %s $f) -gt 1900000000 ]; then split -b 1900000000 -d -a 2 $f $W/rel/$n.part; else ln $f $W/rel/$n; fi
+          done
+          ls -la $W/rel
+          gh release create $TAG --draft -R ${{ github.repository }} --title "CAT-Translate-$SIZE ONNX int4 (run ${{ github.run_id }})" \
+            --notes "export-cat.yml ($ALGO). Parts *.partNN are one file split at 1.9 GB: cat them in order." $W/rel/*
 
       - name: Check against transformers
         run: |

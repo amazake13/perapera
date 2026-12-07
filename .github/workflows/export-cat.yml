@@ -102,6 +102,7 @@ jobs:
         run: |
           set -o pipefail
           $W/venv/bin/python -m onnxruntime_genai.models.builder -i $W/src -o $W/fp32 -p fp32 -e cpu -c $W/cache | tail -5
+          cp $W/src/tokenizer.json $W/src/tokenizer_config.json $W/src/special_tokens_map.json $W/fp32/
           $W/venv/bin/python tools/check_cat_onnx.py --hf $W/src --onnx $W/fp32 --expect-exact --out $W/check/fp32-$SIZE.json
 
       - uses: actions/upload-artifact@v4

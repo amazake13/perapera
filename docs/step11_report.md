@@ -9,7 +9,9 @@
 - FLEURS の chrF：日→英は3つとも Hy-MT2 とほぼ同じ。英→日は 3.3b がいちばん良い（41.94。Hy-MT2 は 39.19）。
 - 速さ（Mac M1、CPU）：0.8b は Hy-MT2（Metal）より速い。**3.3b は文字起こしと一緒だと間に合わない**
   （話し終わり→訳の中央値 3.45〜3.58 秒、p95 6.2〜6.8 秒。文字起こしの確定も遅れる）。onnxruntime-genai の Mac 版は CPU だけ。
-- CAT の既定は 0.8b にした（Mac でも Windows の CPU でも間に合う）。3.3b は設定で選べる。翻訳の既定は Hy-MT2 のまま。
+- CAT の既定は 0.8b にした（Mac でも Windows の CPU でも間に合う）。3.3b は設定で選べる。
+- ユーザーの「おけ」（HF の公開と、Windows の既定を CAT 0.8b にすること）→ **Windows の翻訳の既定は CAT 0.8b**（llama-server が要らない）。
+  Mac・Linux の既定は Hy-MT2（llama-server、Metal）のまま。HF の3つは公開し、アプリの「モデル」の画面から落とせる。
 
 ## モデルとライセンス
 | モデル | 元 | ライセンス | INT4 の大きさ |
@@ -108,11 +110,18 @@ uv run jaen-live --mic --lid ecapa --translate --mt-engine onnx --set mt.onnx.mo
 - **3.3b の書き出しでランナーが落ちた**（上）。
 
 ## Hugging Face
-- `amazake13/CAT-Translate-0.8b-onnx-int4`・`-1.4b-onnx-int4`・`-3.3b-onnx-int4` を作り、重み・元の tokenizer・LICENSE・カードを置いた（**非公開**）。
+- `amazake13/CAT-Translate-0.8b-onnx-int4`・`-1.4b-onnx-int4`・`-3.3b-onnx-int4`（**公開**、MIT）。重み・元の tokenizer・LICENSE・カード。
+  HF の LFS の sha256 が手元の SHA256SUMS と全部同じことと、ログインなしで落とせること（HTTP 200）を確かめた。
   カードの使い方のコードは手元の 0.8b でそのまま動くことを確かめた。
-- 公開に切り替えるのは、ユーザーの確認を待っている。
+- revision：0.8b `1ade335b`、1.4b `ac5f5219`、3.3b `fe05732b`（`assets/models/manifest.json` に固定）。
+- 書き出しに使った下書きのリリースは消した。
 
-## まだのこと
-- アプリのモデルの一覧（`assets/models/manifest.json`）に CAT を足す（HF の公開のあと。URL は revision で固定する）。
-- 翻訳の既定を CAT 0.8b にするか（特に Windows：llama-server を入れなくてよくなる）。ユーザーに確認する。
-- 下書きのリリースを消す（HF に置いたあと）。
+## Windows の既定を CAT 0.8b にした
+- `configs/win-onnx.yaml` に `mt.engine: onnx`。アプリは Windows ではこのファイルをサイドカーの引数に渡すので、llama-server を起動しない。
+- `assets/models/manifest.json` に CAT の3つ（0.8b は Mac・Linux で任意、1.4b・3.3b は任意）。Hy-MT2 は Windows で任意。
+  Windows の既定で落とすのは 2.5 GB（Silero VAD、Haas INT8、Parakeet INT8、ECAPA、CAT 0.8b）。
+- `tools/pack_models.py` も CAT 0.8b を写す（`--no-mt` で翻訳モデルを写さない）。README の Windows の手順から llama-server を外した。
+- Mac でアプリに `tests/assets/en_short.wav` を流し（`--mt-engine onnx`）、llama-server なしで訳が出た（確定3・訳2）。
+- `.github/workflows/windows-cat.yml`（手動）：HF から manifest の URL と sha256 で落とし、速さ・ターミナル版・アプリ（`configs/win-onnx.yaml` のまま、訳まで）を確かめる。
+  0.8b で通した（run 47938446413）：HF から落とした 9 ファイルの sha256 がすべて一致し、Windows のアプリ（既定の設定のまま）で訳が2件出た。
+  WER は 18.18（ランナーで 15.91 / 18.18 と揺れるのはステップ9からの既知のこと）。

@@ -1,0 +1,99 @@
+# CAT-Translate（cyberagent、MIT）を onnxruntime-genai の int4（CPU 用）に書き出す（ステップ11）。
+# 3.3b は書き出しの途中で fp32 の重み（13.4 GB）をメモリに広げるので、16 GB の Mac ではなくここで作る。
+# 結果は artifact に置く（HF には手元から上げる）。tools/check_cat_onnx.py で元の transformers 版と突き合わせる。
+name: export-cat
+
+on:
+  workflow_dispatch:
+    inputs:
+      sizes:
+        description: 'JSON の一覧（0.8b / 1.4b / 3.3b）'
+        default: '["0.8b", "1.4b", "3.3b"]'
+      algo:
+        description: 'algo_config（onnxruntime-genai の builder。k_quant_mixed は llama.cpp の Q4_K_M に近い混ぜ方）'
+        default: k_quant_mixed
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        size: ${{ fromJSON(inputs.sizes) }}
+    env:
+      SIZE: ${{ matrix.size }}
+      ALGO: ${{ inputs.algo }}
+      W: /mnt/cat
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Disk and swap
+        run: |
+          sudo mkdir -p $W && sudo chown $USER $W
+          sudo swapoff -a || true
+          sudo fallocate -l 28G /mnt/swap-cat && sudo chmod 600 /mnt/swap-cat && sudo mkswap /mnt/swap-cat && sudo swapon /mnt/swap-cat
+          df -h / /mnt && free -g && nproc
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Environment
+        run: |
+          uv venv $W/venv --python 3.11
+          uv pip install --python $W/venv/bin/python -r tools/export/cat-requirements.txt \
+            --index https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match
+
+      - name: Download the original model
+        run: |
+          case $SIZE in
+            0.8b) REV=b555f93ef67846b6ed2773e0d2f16ceb0d30adb9 ;;
+            1.4b) REV=254120945fd9a61278ac2171ab07c831d56838fa ;;
+            3.3b) REV=47e382331d005acd54a42cdf088a76aa88788e0c ;;
+          esac
+          $W/venv/bin/hf download cyberagent/CAT-Translate-$SIZE --revision $REV --local-dir $W/src --exclude '*.png'
+          echo "$REV" > $W/src-revision.txt
+          du -sh $W/src
+
+      - name: Export int4
+        run: |
+          set -o pipefail
+          OUT=$W/out/CAT-Translate-$SIZE-onnx-int4
+          /usr/bin/time -v $W/venv/bin/python -m onnxruntime_genai.models.builder -i $W/src -o $OUT -p int4 -e cpu \
+            -c $W/cache --extra_options algo_config=$ALGO 2> >(tee $W/time.txt >&2) | tail -30
+          grep -E 'Maximum resident|Elapsed' $W/time.txt
+          cp $W/src/LICENSE $OUT/LICENSE
+          ls -la $OUT && du -sh $OUT
+
+      - name: Check against transformers
+        run: |
+          DTYPE=float32; [ "$SIZE" = "3.3b" ] && DTYPE=bfloat16
+          $W/venv/bin/python tools/check_cat_onnx.py --hf $W/src --onnx $W/out/CAT-Translate-$SIZE-onnx-int4 \
+            --dtype $DTYPE --out $W/check/int4-$SIZE.json
+
+      # グラフそのものの確認：fp32 のまま書き出せば、元の transformers（fp32）と訳文が全部一致するはず
+      - name: Graph check with fp32 (0.8b only)
+        if: matrix.size == '0.8b'
+        run: |
+          set -o pipefail
+          $W/venv/bin/python -m onnxruntime_genai.models.builder -i $W/src -o $W/fp32 -p fp32 -e cpu -c $W/cache | tail -5
+          $W/venv/bin/python tools/check_cat_onnx.py --hf $W/src --onnx $W/fp32 --expect-exact --out $W/check/fp32-$SIZE.json
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: check-${{ matrix.size }}
+          path: |
+            /mnt/cat/check/
+            /mnt/cat/time.txt
+            /mnt/cat/src-revision.txt
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CAT-Translate-${{ matrix.size }}-onnx-int4
+          path: /mnt/cat/out/
+          compression-level: 0
+          retention-days: 7

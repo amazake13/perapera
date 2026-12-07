@@ -1,0 +1,11 @@
+# CAT-Translate を ONNX（onnxruntime-genai の int4）に書き出す環境（CI の export-cat.yml で使う）。
+# 固定した一覧は cat-requirements.txt（uv pip compile で作る。作り方はそのファイルの頭）
+onnxruntime==1.32.0
+onnxruntime-genai==0.20.0
+onnx==1.23.2
+onnx-ir==1.1.0
+torch==2.15.0+cpu
+transformers==5.26.0
+safetensors
+tqdm
+huggingface-hub

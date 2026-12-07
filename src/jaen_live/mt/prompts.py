@@ -37,3 +37,10 @@ def build_prompt(text: str, target: str, terms: list[tuple[str, str]] = (), cont
         parts.append(f"Translate the following text into {target_lang}. Note that you should only output "
                      f"the translated result without any additional explanation:\n\n{text}")
     return "\n\n".join(parts)
+
+
+def build_cat_prompt(text: str, target: str, terms: list[tuple[str, str]] = (), context: list[str] = ()) -> str:
+    """CAT-Translate のプロンプト（モデルカードの Usage の形）。用語と文脈の書き方は公式にないので、
+    まだ使わない（ステップ11）。"""
+    source = "en" if target == "ja" else "ja"
+    return f"Translate the following {LANGUAGE_NAMES[source]} text into {LANGUAGE_NAMES[target]}.\n\n{text}"

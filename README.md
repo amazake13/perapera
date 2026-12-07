@@ -44,7 +44,8 @@ uv run --extra nemo --extra lid jaen-live --runtime nemo --input test.wav --lid 
 
 ## Windows（CPU、ステップ9）
 
-NeMo・PyTorch は入れない。onnxruntime（CPU）と numpy と llama-server（CPU ビルド）だけで動かす。
+NeMo・PyTorch は入れない。onnxruntime と onnxruntime-genai（どちらも CPU）と numpy だけで動かす。
+翻訳の既定は CAT-Translate 0.8b の ONNX（`configs/win-onnx.yaml` の `mt.engine: onnx`。ステップ11）なので、llama-server は要らない。
 
 ### アプリを動かす（GitHub・Hugging Face のログインは要らない）
 
@@ -53,7 +54,6 @@ NeMo・PyTorch は入れない。onnxruntime（CPU）と numpy と llama-server�
    ```powershell
    winget install astral-sh.uv
    winget install OpenJS.NodeJS.LTS
-   winget install llama.cpp              # 翻訳用の llama-server（翻訳しないなら要らない）
    ```
    入れたあとは PowerShell を開き直す（PATH が通る）。
 3. 展開したフォルダで：
@@ -63,15 +63,16 @@ NeMo・PyTorch は入れない。onnxruntime（CPU）と numpy と llama-server�
    npm ci
    npm run dev
    ```
-4. アプリの「…」→「モデル」で、必須のモデルを「ダウンロード」する（Windows の既定で 2.6 GB：Silero VAD、Haas INT8、Parakeet INT8、ECAPA、Hy-MT2）。
+4. アプリの「…」→「モデル」で、必須のモデルを「ダウンロード」する（Windows の既定で 2.5 GB：Silero VAD、Haas INT8、Parakeet INT8、ECAPA、CAT-Translate 0.8b）。
    どれも公開の URL から落とし、sha256 を確かめる。置き場所は既定でアプリのデータフォルダ（「変える」で選べる）。
 
-`llama-server` が見つからないときは、「設定 → 詳しい設定 → サイドカーの引数」に
+翻訳を Hy-MT2（llama-server）にするときは、`winget install llama.cpp` で llama-server を入れ、モデルの画面で Hy-MT2 を落とし、
+設定の「翻訳の動かし方」を llama-server にする。llama-server が見つからないときは、「設定 → 詳しい設定 → サイドカーの引数」に
 `--config configs/win-onnx.yaml --set mt.server.binary=C:\...\llama-server.exe` と書く。
 
 ### ターミナル版
 
-1. Mac 側でモデルを写す（INT8 のエンコーダだけで 3.4 GB。`--fp32` で fp32 も）：
+1. Mac 側でモデルを写す（INT8 のエンコーダだけで 4.5 GB。Hy-MT2 と CAT 0.8b を含む。`--fp32` で fp32 も、`--no-mt` で翻訳なし）：
    `uv run python tools/pack_models.py --dest <USB などのフォルダ>`
 2. Windows 側：
    ```powershell
@@ -81,7 +82,8 @@ NeMo・PyTorch は入れない。onnxruntime（CPU）と numpy と llama-server�
    uv run jaen-live --config configs/win-onnx.yaml --input test.wav
    uv run jaen-live --config configs/win-onnx.yaml --list-devices   # マイクは WASAPI の既定を使う
    ```
-   翻訳には llama.cpp の CPU ビルド（`llama-server.exe`）が PATH に要る（`--set mt.server.binary=C:\...\llama-server.exe` でも可）。
+   翻訳（`--translate`）は CAT-Translate 0.8b（1. で写る）をサイドカーの中で動かす。Hy-MT2 にするときは `--set mt.engine=llama-server` と、
+   llama.cpp の CPU ビルド（`llama-server.exe`）が PATH に要る（`--set mt.server.binary=C:\...\llama-server.exe` でも可）。
 3. 読み直しの時間を測る（ステップ2と同じ表）：
    `uv run --extra eval python tools/bench_backend.py --config configs/win-onnx.yaml --model haas --bench <fleurs.jsonl> --out runs/step9/bench-haas-int8.json`
 

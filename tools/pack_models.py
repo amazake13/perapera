@@ -28,6 +28,10 @@ FILES = {
     "ecapa/lang-id-voxlingua107-ecapa-onnx": ["ecapa.onnx", "fbank.npz", "labels.json"],
     "silero-vad": ["silero_vad.onnx", "LICENSE", "SOURCE.txt"],
     "hy-mt2/Hy-MT2-1.8B-GGUF": ["Hy-MT2-1.8B-Q4_K_M.gguf", "LICENSE.txt", "README.md"],
+    # Windows の既定の翻訳（configs/win-onnx.yaml の mt.engine: onnx）
+    "cat-translate/CAT-Translate-0.8b-onnx-int4": [
+        "model.onnx", "model.onnx.data", "genai_config.json", "tokenizer.json", "tokenizer.model", "tokenizer_config.json",
+        "special_tokens_map.json", "chat_template.jinja", "LICENSE"],
 }
 FP32 = {
     "haas/Haas-ja-v1.0-onnx": ["encoder-model.onnx", "encoder-model.onnx.data"],
@@ -41,12 +45,13 @@ def main() -> None:
     ap.add_argument("--source", type=Path, default=Path(MODELS_DIR))
     ap.add_argument("--dest", type=Path, required=True)
     ap.add_argument("--fp32", action="store_true", help="fp32 のエンコーダも写す")
-    ap.add_argument("--no-mt", action="store_true", help="翻訳モデル（Hy-MT2 の GGUF、1.1 GB）を写さない")
+    ap.add_argument("--no-mt", action="store_true",
+                    help="翻訳モデル（Hy-MT2 の GGUF 1.1 GB と CAT-Translate 0.8b の ONNX 1.1 GB）を写さない")
     ap.add_argument("--dry-run", action="store_true", help="写すものと大きさだけを出す")
     args = ap.parse_args()
     plan = []
     for folder, names in FILES.items():
-        if args.no_mt and folder.startswith("hy-mt2"):
+        if args.no_mt and folder.startswith(("hy-mt2", "cat-translate")):
             continue
         for name in names + (FP32.get(folder, []) if args.fp32 else []):
             src = args.source / folder / name

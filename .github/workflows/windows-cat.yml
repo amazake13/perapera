@@ -1,18 +1,15 @@
-# Windows（CPU）で CAT-Translate の ONNX を動かす（ステップ11）。モデルは export-cat.yml が作った下書きのリリースから
-# 取る（HF を使わない。下書きは公開されないので、読むのにリポジトリへの書き込みの権限が要る）。
+# Windows（CPU）で CAT-Translate の ONNX を動かす（ステップ11）。モデルは公開した HF のリポジトリから revision を固定して落とす。
 # - 会話の 12 文を訳す時間（tools/bench_cat_onnx.py）
 # - 短い英語の WAV（tests/assets/en_short.wav）を Parakeet INT8 で実時間に流し、同じプロセスで英→日に訳す
+# - 0.8b（Windows の既定）は、アプリ（Electron）に同じ WAV を流して訳まで出るか（configs/win-onnx.yaml のまま）
 name: windows-cat
 
 on:
   workflow_dispatch:
     inputs:
-      tags:
-        description: '下書きのリリースのタグ（JSON の一覧）'
-        default: '["cat-onnx-0.8b-47875752855", "cat-onnx-1.4b-47875752855"]'
-
-permissions:
-  contents: write  # 下書きのリリースを読む
+      sizes:
+        description: 'JSON の一覧（0.8b / 1.4b / 3.3b）'
+        default: '["0.8b", "1.4b"]'
 
 jobs:
   cat:
@@ -20,7 +17,6 @@ jobs:
     env:
       JAEN_LIVE_MODELS: ${{ github.workspace }}/models
       PYTHONUTF8: "1"
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -33,16 +29,23 @@ jobs:
           (Get-CimInstance Win32_Processor).Name
           (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB
           uv run --no-sync python -c "import onnxruntime, onnxruntime_genai, platform; print(onnxruntime.__version__, onnxruntime_genai.__version__, platform.platform())"
-      - name: Download from the draft releases
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Download CAT-Translate from HF
         shell: bash
         run: |
-          for tag in $(echo '${{ inputs.tags }}' | python -c "import json,sys; print(' '.join(json.load(sys.stdin)))"); do
-            size=$(echo $tag | cut -d- -f3)
+          for size in $(echo '${{ inputs.sizes }}' | python -c "import json,sys; print(' '.join(json.load(sys.stdin)))"); do
             dir=models/cat-translate/CAT-Translate-$size-onnx-int4
-            mkdir -p $dir
-            gh release download $tag -R ${{ github.repository }} -D $dir
-            if ls $dir/model.onnx.data.part* >/dev/null 2>&1; then cat $dir/model.onnx.data.part* > $dir/model.onnx.data && rm $dir/model.onnx.data.part*; fi
-            (cd $dir && sha256sum -c SHA256SUMS)
+            # revision・大きさ・sha256 はアプリと同じ assets/models/manifest.json のもの
+            python -c "import json,sys; m=[m for m in json.load(open('assets/models/manifest.json', encoding='utf-8'))['models'] if m['id']=='cat-translate-$size'][0]; print('\n'.join(f['url'] + ' ' + f['sha256'] + ' ' + f['path'] for f in m['files']))" | tr -d '\r' > files-$size.txt  # Windows の python は改行を CRLF で出す
+            while read url sum path; do
+              mkdir -p models/$(dirname $path)
+              curl -sSfL --retry 3 -o models/$path "$url"
+              echo "$sum  models/$path" | sha256sum -c -
+            done < files-$size.txt
             echo "$dir" >> cat-dirs.txt
           done
       - name: Translate 12 sentences
@@ -71,6 +74,18 @@ jobs:
             uv run --no-sync python tools/check_short_wav.py settled-$name.jsonl tests/assets/en_short.json --max-wer 25
             grep '^{"count"' log-$name.txt | tail -1 | python -c "import json,sys; d=json.load(sys.stdin); t=d['translation']; print('$name', 'settle', d['settle_latency'], 'translation', t['translation_latency'], 'speech->translation', t['speech_to_translation'], 'peak GB', d['peak_memory_gb'])"
           done
+      - name: App with the same WAV, translated (0.8b)
+        if: contains(inputs.sizes, '0.8b')
+        working-directory: app
+        shell: bash
+        env:
+          JAEN_LIVE_SHOT_SETTINGS: '{"translate":true}'
+        run: |
+          npm ci
+          npm run e2e -- ../tests/assets/en_short.wav ../app-cat.jsonl --config configs/win-onnx.yaml --lid none --lang en
+          cd ..
+          uv run --no-sync python tools/check_short_wav.py app-cat.jsonl tests/assets/en_short.json --max-wer 25
+          python -c "import json; s=[json.loads(l) for l in open('app-cat.jsonl', encoding='utf-8')]; t=[json.loads(l) for l in open('app-cat.translations.jsonl', encoding='utf-8')]; [print(x['src'], '->', x['tgt']) for x in t]; assert t and all(x['tgt'].strip() for x in t), 'no translation'"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -80,4 +95,5 @@ jobs:
             metrics-*.jsonl
             settled-*.jsonl
             log-*.txt
+            app-cat*
           if-no-files-found: ignore

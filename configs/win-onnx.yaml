@@ -10,5 +10,6 @@ onnx:
 pending:
   source: reread         # M1 の CPU では INT8 の確定の読みが最大 0.25 秒で間に合った（step8）。Windows で測って、間に合わなければ nemotron_native にする
 mt:
-  server: {gpu_layers: 0}          # CPU ビルドの llama-server
-  context_sentences: 1             # CPU では prefill が遅いので、文脈は直前1文から（spec のステップ9）
+  engine: onnx                     # CAT-Translate 0.8b INT4（onnxruntime-genai）。llama-server を入れなくてよい（step11）
+  server: {gpu_layers: 0}          # engine: llama-server にしたとき：CPU ビルドの llama-server
+  context_sentences: 1             # llama-server のとき。CPU では prefill が遅いので、文脈は直前1文から（spec のステップ9）

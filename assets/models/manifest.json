@@ -252,7 +252,7 @@
   {
    "id": "hy-mt2",
    "label": "Hy-MT2-1.8B Q4_K_M（翻訳、llama-server）",
-   "use": "翻訳",
+   "use": "翻訳（llama-server）の既定（Mac・Linux）。Windows の既定は CAT-Translate 0.8b なので任意",
    "license": "Apache-2.0",
    "license_url": "https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF",
    "files": [
@@ -267,6 +267,199 @@
      "url": "https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF/resolve/6c541cd9ceb0f6ae60efb2c29fb597a498203db1/LICENSE.txt",
      "size": 11639,
      "sha256": "a1d52d448f81c584a47c583e19dfab2d3851c7c84431b07baee093c1113ed114"
+    }
+   ],
+   "optional": ["win32"]
+  },
+  {
+   "id": "cat-translate-0.8b",
+   "label": "CAT-Translate-0.8b INT4（翻訳、ONNX）",
+   "use": "翻訳（onnx）の既定。Windows の既定の翻訳",
+   "license": "MIT",
+   "license_url": "https://huggingface.co/amazake13/CAT-Translate-0.8b-onnx-int4",
+   "optional": ["darwin", "linux"],
+   "files": [
+    {
+     "path": "cat-translate/CAT-Translate-0.8b-onnx-int4/model.onnx",
+     "url": "https://huggingface.co/amazake13/CAT-Translate-0.8b-onnx-int4/resolve/1ade335b5851f7ba9968d01b2c5314df4df9ec3e/model.onnx",
+     "size": 196728,
+     "sha256": "9faf4d0fb1c19cc3a20147c3451c95070fede0354996d840bba351c00e65b62a"
+    },
+    {
+     "path": "cat-translate/CAT-Translate-0.8b-onnx-int4/model.onnx.data",
+     "url": "https://huggingface.co/amazake13/CAT-Translate-0.8b-onnx-int4/resolve/1ade335b5851f7ba9968d01b2c5314df4df9ec3e/model.onnx.data",
+     "size": 1074539520,
+     "sha256": "ff01d37948966882426d570a2c7750e2f499ee3b40a76ac0516af73391e8168a"
+    },
+    {
+     "path": "cat-translate/CAT-Translate-0.8b-onnx-int4/genai_config.json",
+     "url": "https://huggingface.co/amazake13/CAT-Translate-0.8b-onnx-int4/resolve/1ade335b5851f7ba9968d01b2c5314df4df9ec3e/genai_config.json",
+     "size": 1459,
+     "sha256": "68b762449d628f7f95c8e9e2f854b4cd690739919399ef763a30a396c9f14340"
+    },
+    {
+     "path": "cat-translate/CAT-Translate-0.8b-onnx-int4/tokenizer.json",
+     "url": "https://huggingface.co/amazake13/CAT-Translate-0.8b-onnx-int4/resolve/1ade335b5851f7ba9968d01b2c5314df4df9ec3e/tokenizer.json",
+     "size": 6724259,
+     "sha256": "26df73eb8312c8bc571cb27123198be013ff591c5d9b683e16ccb450ac3426de"
+    },
+    {
+     "path": "cat-translate/CAT-Translate-0.8b-onnx-int4/tokenizer.model",
+     "url": "https://huggingface.co/amazake13/CAT-Translate-0.8b-onnx-int4/resolve/1ade335b5851f7ba9968d01b2c5314df4df9ec3e/tokenizer.model",
+     "size": 1831879,
+     "sha256": "008293028e1a9d9a1038d9b63d989a2319797dfeaa03f171093a57b33a3a8277"
+    },
+    {
+     "path": "cat-translate/CAT-Translate-0.8b-onnx-int4/tokenizer_config.json",
+     "url": "https://huggingface.co/amazake13/CAT-Translate-0.8b-onnx-int4/resolve/1ade335b5851f7ba9968d01b2c5314df4df9ec3e/tokenizer_config.json",
+     "size": 6449,
+     "sha256": "76b4610d6667bb74335ad383d79362cb43a27ac7aa51ae84942cd63b0cb60b97"
+    },
+    {
+     "path": "cat-translate/CAT-Translate-0.8b-onnx-int4/special_tokens_map.json",
+     "url": "https://huggingface.co/amazake13/CAT-Translate-0.8b-onnx-int4/resolve/1ade335b5851f7ba9968d01b2c5314df4df9ec3e/special_tokens_map.json",
+     "size": 968,
+     "sha256": "30bf8256f9a1eb3287af2a9b7940465e29a38aad4a459a3e773bb3a14bd34c0f"
+    },
+    {
+     "path": "cat-translate/CAT-Translate-0.8b-onnx-int4/chat_template.jinja",
+     "url": "https://huggingface.co/amazake13/CAT-Translate-0.8b-onnx-int4/resolve/1ade335b5851f7ba9968d01b2c5314df4df9ec3e/chat_template.jinja",
+     "size": 2512,
+     "sha256": "037114fd990645ecdb1a75c802e9d25e4ddce2489e9476268221627e50055999"
+    },
+    {
+     "path": "cat-translate/CAT-Translate-0.8b-onnx-int4/LICENSE",
+     "url": "https://huggingface.co/amazake13/CAT-Translate-0.8b-onnx-int4/resolve/1ade335b5851f7ba9968d01b2c5314df4df9ec3e/LICENSE",
+     "size": 1074,
+     "sha256": "b117dfdeb28b464adf227207c9129bdd6a1ec9de5852a01bd0ffaa6a7ab0d4f0"
+    }
+   ]
+  },
+  {
+   "id": "cat-translate-1.4b",
+   "label": "CAT-Translate-1.4b INT4（翻訳、ONNX）",
+   "use": "翻訳（onnx）で 1.4b を選んだとき",
+   "license": "MIT",
+   "license_url": "https://huggingface.co/amazake13/CAT-Translate-1.4b-onnx-int4",
+   "optional": true,
+   "files": [
+    {
+     "path": "cat-translate/CAT-Translate-1.4b-onnx-int4/model.onnx",
+     "url": "https://huggingface.co/amazake13/CAT-Translate-1.4b-onnx-int4/resolve/ac5f5219971701ad808770b8616e84a4917747a2/model.onnx",
+     "size": 197039,
+     "sha256": "bab45a97778b13b328ee3893b500573808595f81726e57cffa4d5d4cf53b9751"
+    },
+    {
+     "path": "cat-translate/CAT-Translate-1.4b-onnx-int4/model.onnx.data",
+     "url": "https://huggingface.co/amazake13/CAT-Translate-1.4b-onnx-int4/resolve/ac5f5219971701ad808770b8616e84a4917747a2/model.onnx.data",
+     "size": 1726018560,
+     "sha256": "33095757e92630fd676d7938413acabb68cb5b45356ed0bddd4002c3452d1bf0"
+    },
+    {
+     "path": "cat-translate/CAT-Translate-1.4b-onnx-int4/genai_config.json",
+     "url": "https://huggingface.co/amazake13/CAT-Translate-1.4b-onnx-int4/resolve/ac5f5219971701ad808770b8616e84a4917747a2/genai_config.json",
+     "size": 1460,
+     "sha256": "00b94bf169b1763b157ce899e157efe9b795a61210eaee8f6cef8636b03f148d"
+    },
+    {
+     "path": "cat-translate/CAT-Translate-1.4b-onnx-int4/tokenizer.json",
+     "url": "https://huggingface.co/amazake13/CAT-Translate-1.4b-onnx-int4/resolve/ac5f5219971701ad808770b8616e84a4917747a2/tokenizer.json",
+     "size": 6724259,
+     "sha256": "26df73eb8312c8bc571cb27123198be013ff591c5d9b683e16ccb450ac3426de"
+    },
+    {
+     "path": "cat-translate/CAT-Translate-1.4b-onnx-int4/tokenizer.model",
+     "url": "https://huggingface.co/amazake13/CAT-Translate-1.4b-onnx-int4/resolve/ac5f5219971701ad808770b8616e84a4917747a2/tokenizer.model",
+     "size": 1831879,
+     "sha256": "008293028e1a9d9a1038d9b63d989a2319797dfeaa03f171093a57b33a3a8277"
+    },
+    {
+     "path": "cat-translate/CAT-Translate-1.4b-onnx-int4/tokenizer_config.json",
+     "url": "https://huggingface.co/amazake13/CAT-Translate-1.4b-onnx-int4/resolve/ac5f5219971701ad808770b8616e84a4917747a2/tokenizer_config.json",
+     "size": 6449,
+     "sha256": "76b4610d6667bb74335ad383d79362cb43a27ac7aa51ae84942cd63b0cb60b97"
+    },
+    {
+     "path": "cat-translate/CAT-Translate-1.4b-onnx-int4/special_tokens_map.json",
+     "url": "https://huggingface.co/amazake13/CAT-Translate-1.4b-onnx-int4/resolve/ac5f5219971701ad808770b8616e84a4917747a2/special_tokens_map.json",
+     "size": 968,
+     "sha256": "30bf8256f9a1eb3287af2a9b7940465e29a38aad4a459a3e773bb3a14bd34c0f"
+    },
+    {
+     "path": "cat-translate/CAT-Translate-1.4b-onnx-int4/chat_template.jinja",
+     "url": "https://huggingface.co/amazake13/CAT-Translate-1.4b-onnx-int4/resolve/ac5f5219971701ad808770b8616e84a4917747a2/chat_template.jinja",
+     "size": 2512,
+     "sha256": "037114fd990645ecdb1a75c802e9d25e4ddce2489e9476268221627e50055999"
+    },
+    {
+     "path": "cat-translate/CAT-Translate-1.4b-onnx-int4/LICENSE",
+     "url": "https://huggingface.co/amazake13/CAT-Translate-1.4b-onnx-int4/resolve/ac5f5219971701ad808770b8616e84a4917747a2/LICENSE",
+     "size": 1074,
+     "sha256": "b117dfdeb28b464adf227207c9129bdd6a1ec9de5852a01bd0ffaa6a7ab0d4f0"
+    }
+   ]
+  },
+  {
+   "id": "cat-translate-3.3b",
+   "label": "CAT-Translate-3.3b INT4（翻訳、ONNX）",
+   "use": "翻訳（onnx）で 3.3b を選んだとき（訳はいちばん良いが、CPU では遅い）",
+   "license": "MIT",
+   "license_url": "https://huggingface.co/amazake13/CAT-Translate-3.3b-onnx-int4",
+   "optional": true,
+   "files": [
+    {
+     "path": "cat-translate/CAT-Translate-3.3b-onnx-int4/model.onnx",
+     "url": "https://huggingface.co/amazake13/CAT-Translate-3.3b-onnx-int4/resolve/fe05732b3b1aed8222bab12f5d36af609bbcf77e/model.onnx",
+     "size": 262364,
+     "sha256": "a98860d17c73e93635ed87d1838ff209e9436704968185c7b698a419319deba5"
+    },
+    {
+     "path": "cat-translate/CAT-Translate-3.3b-onnx-int4/model.onnx.data",
+     "url": "https://huggingface.co/amazake13/CAT-Translate-3.3b-onnx-int4/resolve/fe05732b3b1aed8222bab12f5d36af609bbcf77e/model.onnx.data",
+     "size": 3468666880,
+     "sha256": "1e2115d4b9c2629d487670a5d90edf709c0bc699553b86eeb50ebef34bbf171a"
+    },
+    {
+     "path": "cat-translate/CAT-Translate-3.3b-onnx-int4/genai_config.json",
+     "url": "https://huggingface.co/amazake13/CAT-Translate-3.3b-onnx-int4/resolve/fe05732b3b1aed8222bab12f5d36af609bbcf77e/genai_config.json",
+     "size": 1462,
+     "sha256": "5b447050f7977b1d5d17498686772f762d88415fc5922b4370d02216d4372a53"
+    },
+    {
+     "path": "cat-translate/CAT-Translate-3.3b-onnx-int4/tokenizer.json",
+     "url": "https://huggingface.co/amazake13/CAT-Translate-3.3b-onnx-int4/resolve/fe05732b3b1aed8222bab12f5d36af609bbcf77e/tokenizer.json",
+     "size": 6724260,
+     "sha256": "7d59e63a3188c11f74698e68ecb2360471536f1218ca3a01b13e619e8d19f18a"
+    },
+    {
+     "path": "cat-translate/CAT-Translate-3.3b-onnx-int4/tokenizer.model",
+     "url": "https://huggingface.co/amazake13/CAT-Translate-3.3b-onnx-int4/resolve/fe05732b3b1aed8222bab12f5d36af609bbcf77e/tokenizer.model",
+     "size": 1831879,
+     "sha256": "008293028e1a9d9a1038d9b63d989a2319797dfeaa03f171093a57b33a3a8277"
+    },
+    {
+     "path": "cat-translate/CAT-Translate-3.3b-onnx-int4/tokenizer_config.json",
+     "url": "https://huggingface.co/amazake13/CAT-Translate-3.3b-onnx-int4/resolve/fe05732b3b1aed8222bab12f5d36af609bbcf77e/tokenizer_config.json",
+     "size": 3807,
+     "sha256": "d7c6896cce71d6e942bd957ad1a31addaa3d4d74df7a31a5eb87dc68da9354b1"
+    },
+    {
+     "path": "cat-translate/CAT-Translate-3.3b-onnx-int4/special_tokens_map.json",
+     "url": "https://huggingface.co/amazake13/CAT-Translate-3.3b-onnx-int4/resolve/fe05732b3b1aed8222bab12f5d36af609bbcf77e/special_tokens_map.json",
+     "size": 968,
+     "sha256": "30bf8256f9a1eb3287af2a9b7940465e29a38aad4a459a3e773bb3a14bd34c0f"
+    },
+    {
+     "path": "cat-translate/CAT-Translate-3.3b-onnx-int4/chat_template.jinja",
+     "url": "https://huggingface.co/amazake13/CAT-Translate-3.3b-onnx-int4/resolve/fe05732b3b1aed8222bab12f5d36af609bbcf77e/chat_template.jinja",
+     "size": 2512,
+     "sha256": "037114fd990645ecdb1a75c802e9d25e4ddce2489e9476268221627e50055999"
+    },
+    {
+     "path": "cat-translate/CAT-Translate-3.3b-onnx-int4/LICENSE",
+     "url": "https://huggingface.co/amazake13/CAT-Translate-3.3b-onnx-int4/resolve/fe05732b3b1aed8222bab12f5d36af609bbcf77e/LICENSE",
+     "size": 1074,
+     "sha256": "b117dfdeb28b464adf227207c9129bdd6a1ec9de5852a01bd0ffaa6a7ab0d4f0"
     }
    ]
   }

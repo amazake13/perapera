@@ -1,0 +1,84 @@
+# Windows のインストーラー（perapera-Setup-<version>.exe）を作る（ステップ12）。
+# - サイドカー：配る分だけの Python 環境（onnx・server）から PyInstaller で1フォルダにまとめる（tools/dist/build_sidecar.py）
+# - アプリ：electron-builder の NSIS（ユーザーごとに入れる。管理者の権限は要らない）。署名はしない
+# - 確かめる：黙って入れて（/S）、入れたアプリを Windows の既定の設定のまま起動し、短い英語の WAV で確定と訳が出るか
+# できたものは下書き（draft）のリリースに置く（公開はユーザーが決める）。
+name: package-win
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write  # 下書きのリリースを作る
+
+jobs:
+  package:
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Python environment (only what the app ships)
+        run: uv sync --locked --no-dev --extra onnx --extra server --group dist
+      - name: Sidecar (PyInstaller)
+        run: uv run --no-sync python tools/dist/build_sidecar.py
+      - name: Installer (electron-builder)
+        working-directory: app
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          npm ci
+          npm run build
+          npx electron-builder --win nsis --publish never
+      - name: Installer size
+        shell: bash
+        run: ls -la app/release/*.exe && du -sh app/release/win-unpacked app/release/win-unpacked/resources/sidecar
+      - name: Install silently
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem app/release/*.exe | Select-Object -First 1
+          Start-Process -FilePath $exe.FullName -ArgumentList '/S' -Wait
+          Get-ChildItem "$env:LOCALAPPDATA\Programs\perapera" | Select-Object -First 20
+      - name: Models (the Windows defaults, from the app's model list)
+        run: uv run --no-sync python tools/fetch_models.py silero-vad haas-onnx parakeet-onnx ecapa-onnx cat-translate-0.8b --dest models
+      - name: Installed app with a WAV (default settings, translated)
+        working-directory: app
+        shell: bash
+        env:
+          JAEN_LIVE_MODELS: ${{ github.workspace }}/models
+          JAEN_LIVE_SHOT_SETTINGS: '{"translate":true}'
+        run: |
+          # 引数を渡さない＝アプリの既定（configs/win-onnx.yaml：ECAPA で日英、INT8、翻訳は CAT 0.8b）
+          JAEN_LIVE_E2E_APP="$LOCALAPPDATA/Programs/perapera/perapera.exe" node scripts/e2e.mjs ../tests/assets/en_short.wav ../installed.jsonl
+          cd ..
+          uv run --no-sync python tools/check_short_wav.py installed.jsonl tests/assets/en_short.json --max-wer 25
+          python -c "import json; t=[json.loads(l) for l in open('installed.translations.jsonl', encoding='utf-8')]; [print(x['src'], '->', x['tgt']) for x in t]; assert t and all(x['tgt'].strip() for x in t), 'no translation'"
+      - name: Upload the installer to a draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd app/release
+          VERSION=$(node -p "require('../package.json').version")
+          sha256sum *.exe > SHA256SUMS
+          gh release create perapera-win-${{ github.run_id }} --draft -R ${{ github.repository }} \
+            --title "perapera $VERSION (Windows, run ${{ github.run_id }})" \
+            --notes "package-win.yml. Unsigned NSIS installer (per-user). Models are downloaded in the app (models screen)." \
+            *.exe SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: package-win
+          path: |
+            installed*
+            app/release/builder-debug.yml
+            app/sidecar/jaen-live-server/licenses/packages.txt
+          if-no-files-found: ignore

@@ -57,6 +57,11 @@ server = [
 dev = [
     "pytest>=8",
 ]
+# 配布用：サイドカーを PyInstaller で1フォルダにまとめる（.github/workflows/package-win.yml。GPL-2.0 だが
+# bootloader の例外で、作ったものは自由なライセンスで配れる）
+dist = [
+    "pyinstaller>=6.22",
+]
 
 [tool.uv]
 # Haas-ASR の pyproject と同じ。NeMo 2.7.3 の CUDA graph デコーダが実行時のコンパイルで

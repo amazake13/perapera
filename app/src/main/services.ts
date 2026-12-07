@@ -1,5 +1,6 @@
 // Python サイドカーと llama-server のコマンドを決めて、Supervisor で動かす。
 // 開発中は手元の Python 環境（リポジトリの .venv）を使う。環境変数 JAEN_LIVE_SERVER で別のコマンドも指せる。
+// インストーラーで入れたアプリでは、PyInstaller でまとめたサイドカー（resources/sidecar）を使う。
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { createServer } from 'node:net'
@@ -10,6 +11,8 @@ import { AppSettings } from './settings'
 
 const run = promisify(execFile)
 
+// 開発中はリポジトリの直下。インストールしたアプリでは resources（dist/main.js は resources/app.asar/dist にある）。
+// どちらにも assets/models と configs があり、サイドカーはここを作業フォルダにして動く
 export const REPO_ROOT = resolve(__dirname, '..', '..')
 
 export interface ServiceState {
@@ -22,6 +25,8 @@ function sidecarBase(settings: AppSettings): Command {
   const env = settings.modelsDir ? { ...process.env, JAEN_LIVE_MODELS: settings.modelsDir } : process.env
   const override = process.env.JAEN_LIVE_SERVER
   if (override) return { cmd: override, args: [], cwd: REPO_ROOT, env }
+  const bundled = join(REPO_ROOT, 'sidecar', process.platform === 'win32' ? 'jaen-live-server.exe' : 'jaen-live-server')
+  if (existsSync(bundled)) return { cmd: bundled, args: [], cwd: REPO_ROOT, env }
   const venv =
     process.platform === 'win32'
       ? join(REPO_ROOT, '.venv', 'Scripts', 'jaen-live-server.exe')

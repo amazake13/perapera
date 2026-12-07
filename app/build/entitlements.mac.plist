@@ -2,6 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
   <dict>
+    <!-- V8（JavaScript）の JIT。Hardened Runtime でこれがないと起動直後に
+         「Failed to reserve virtual memory for CodeRange」で落ちる（ステップ12で確かめた） -->
+    <key>com.apple.security.cs.allow-jit</key>
+    <true/>
+    <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+    <true/>
     <!-- マイク（Hardened Runtime では、これがないと getUserMedia の音声が取れない） -->
     <key>com.apple.security.device.audio-input</key>
     <true/>

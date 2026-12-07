@@ -19,6 +19,7 @@
     "@fontsource/ibm-plex-sans-jp": "5.3.2",
     "@types/node": "^24.0.0",
     "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
     "typescript": "^5.9.0",
     "vitest": "^5.0.5"
@@ -40,7 +41,36 @@
       }
     },
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "artifactName": "${productName}-Setup-${version}.${ext}"
+    },
+    "directories": {
+      "output": "release"
+    },
+    "extraResources": [
+      {
+        "from": "sidecar/jaen-live-server",
+        "to": "sidecar"
+      },
+      {
+        "from": "../assets/models",
+        "to": "assets/models"
+      },
+      {
+        "from": "../configs",
+        "to": "configs",
+        "filter": [
+          "*.yaml"
+        ]
+      },
+      {
+        "from": "../LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false
     }
   }
 }

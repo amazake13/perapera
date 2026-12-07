@@ -38,15 +38,9 @@ jobs:
         shell: bash
         run: |
           for size in $(echo '${{ inputs.sizes }}' | python -c "import json,sys; print(' '.join(json.load(sys.stdin)))"); do
-            dir=models/cat-translate/CAT-Translate-$size-onnx-int4
             # revision・大きさ・sha256 はアプリと同じ assets/models/manifest.json のもの
-            python -c "import json,sys; m=[m for m in json.load(open('assets/models/manifest.json', encoding='utf-8'))['models'] if m['id']=='cat-translate-$size'][0]; print('\n'.join(f['url'] + ' ' + f['sha256'] + ' ' + f['path'] for f in m['files']))" | tr -d '\r' > files-$size.txt  # Windows の python は改行を CRLF で出す
-            while read url sum path; do
-              mkdir -p models/$(dirname $path)
-              curl -sSfL --retry 3 -o models/$path "$url"
-              echo "$sum  models/$path" | sha256sum -c -
-            done < files-$size.txt
-            echo "$dir" >> cat-dirs.txt
+            uv run --no-sync python tools/fetch_models.py cat-translate-$size --dest models
+            echo "models/cat-translate/CAT-Translate-$size-onnx-int4" >> cat-dirs.txt
           done
       - name: Translate 12 sentences
         shell: bash

@@ -9,3 +9,8 @@ runs/
 *.gguf
 /models
 /data
+
+# 配布用のビルド（tools/dist/build_sidecar.py、electron-builder）
+/build/
+/app/sidecar/
+/app/release/

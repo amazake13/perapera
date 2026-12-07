@@ -30,6 +30,8 @@ jobs:
         run: uv sync --locked --no-dev --extra onnx --extra server --group dist
       - name: Sidecar (PyInstaller)
         run: uv run --no-sync python tools/dist/build_sidecar.py
+      - name: Evaluation tools (after the sidecar, so they are not shipped)
+        run: uv sync --locked --no-dev --extra onnx --extra server --extra eval --group dist
       - name: Installer (electron-builder)
         working-directory: app
         env:

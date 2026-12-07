@@ -68,7 +68,10 @@ jobs:
           /usr/bin/time -v $W/venv/bin/python -m onnxruntime_genai.models.builder -i $W/src -o $OUT -p int4 -e cpu \
             -c $W/cache --extra_options algo_config=$ALGO 2> >(tee $W/time.txt >&2) | tail -30
           grep -E 'Maximum resident|Elapsed' $W/time.txt
-          cp $W/src/LICENSE $OUT/LICENSE
+          # builder は transformers で tokenizer を保存し直すが、transformers 5.26 はこのモデルの tokenizer を
+          # 1文字ずつに分ける形で書き出してしまう（docs/step11_report.md）。元のファイルに戻す
+          cp $W/src/LICENSE $W/src/tokenizer.json $W/src/tokenizer_config.json $W/src/special_tokens_map.json \
+            $W/src/tokenizer.model $OUT/
           ls -la $OUT && du -sh $OUT
 
       - name: Upload to a draft release

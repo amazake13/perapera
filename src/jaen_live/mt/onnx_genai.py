@@ -9,7 +9,9 @@ models/builder.py（genai_config.json の search の項目）で確かめた：
 
 トークン化は og.Tokenizer を使わず、元の tokenizer.json を tokenizers で読む。og 0.20 の Tokenizer は、この
 モデルの tokenizer.json で文を細かく分けすぎる（24 トークンの文が 58 トークン）。tokenizers は sentencepiece と
-同じ 24 トークンになる（docs/step11_report.md）。transformers 5.26 の AutoTokenizer も1文字ずつに分けてしまう。
+同じ 24 トークンになる（docs/step11_report.md）。transformers 5.26 の AutoTokenizer は1文字ずつに分けてしまい、
+書き出し（builder）もその形の tokenizer.json を保存するので、モデルのフォルダには元の tokenizer.json を置く
+（.github/workflows/export-cat.yml）。
 
 デコードは貪欲。CAT-Translate の generation_config に do_sample がなく、カードの例も既定（貪欲）のまま。
 チャットの形は CAT-Translate（sarashina2.2 と同じテンプレート）：<|user|>{本文}</s><|assistant|>。

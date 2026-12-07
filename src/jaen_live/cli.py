@@ -97,7 +97,8 @@ def main(argv: list[str] | None = None) -> int:
         if server:
             from jaen_live.metrics.memory import current_bytes
 
-            extra["mt_server_memory_gb"] = round((current_bytes(server.pid) or 0) / 1e9, 3)
+            if server.pid is not None:
+                extra["mt_server_memory_gb"] = round((current_bytes(server.pid) or 0) / 1e9, 3)
             server.stop()
         summary = log.close({**extra, "config": config})
         core.close()

@@ -983,6 +983,7 @@ nemo = [
     { name = "nemo-toolkit", extra = ["asr"], marker = "sys_platform != 'win32'" },
 ]
 onnx = [
+    { name = "onnxruntime-genai" },
     { name = "sentencepiece" },
     { name = "tokenizers" },
 ]
@@ -1006,6 +1007,7 @@ requires-dist = [
     { name = "nemo-toolkit", extras = ["asr"], marker = "sys_platform != 'win32' and extra == 'nemo'", specifier = ">=2.7.3,<2.8" },
     { name = "numpy" },
     { name = "onnxruntime" },
+    { name = "onnxruntime-genai", marker = "extra == 'onnx'", specifier = ">=0.20" },
     { name = "psutil", marker = "sys_platform != 'darwin'", specifier = ">=7.2" },
     { name = "pyyaml" },
     { name = "rich" },
@@ -1961,6 +1963,22 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/1d/46/e6f356c9539d2eed44126de3421a81e217da2ad91b22dc11b379cb1e384f/onnxruntime-1.32.0-cp311-cp311-manylinux_2_28_x86_64.whl", hash = "sha256:5a34fc4dfeb5a7b4a74c95dcba1e773d722abda720b474edf1b0c419dc6d163d", size = 27773237, upload-time = "2026-11-13T11:06:03.754Z" },
     { url = "https://files.pythonhosted.org/packages/07/ff/c797464da311c580ec477077a5c65d7841599a46c35392b5978c0a5ae9a4/onnxruntime-1.32.0-cp311-cp311-win_amd64.whl", hash = "sha256:d7e0c45cc5f456ad7805e6dd256a7662736cda9c2fd17becae194eb3c2f6df72", size = 16695880, upload-time = "2026-11-13T11:06:06.877Z" },
     { url = "https://files.pythonhosted.org/packages/bd/ff/e14181a5315745007f06612d963c6f739b371452b089b5b8109c2379bd32/onnxruntime-1.32.0-cp311-cp311-win_arm64.whl", hash = "sha256:23361cdf98afac352d10aa7d9e0a10ceaeb02d38430fb693c6eff370196db62d", size = 16027290, upload-time = "2026-11-13T11:06:10.172Z" },
+]
+
+[[package]]
+name = "onnxruntime-genai"
+version = "0.20.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy" },
+    { name = "onnxruntime" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/92/c7/3059d1836da81515c1d4d2aa02b7b4a7d77daeb77d7ba25ccba393808abe/onnxruntime_genai-0.20.0-cp311-cp311-macosx_12_0_arm64.whl", hash = "sha256:c292ec0be85e5c379d15d4c145ffdf6c5668e8d82d8a267123b35fc84e114c00", size = 5008823, upload-time = "2026-11-14T20:26:57.8Z" },
+    { url = "https://files.pythonhosted.org/packages/f9/56/50b1f634339b4fbc36971e311ff0fbe6a574b13af39ebacbff47e2130876/onnxruntime_genai-0.20.0-cp311-cp311-manylinux_2_28_aarch64.whl", hash = "sha256:c40dc5114e2a7968bcb6a499e22d8540701c9c1f44b637b2f5c7fb0790a68ea7", size = 7068316, upload-time = "2026-11-14T20:27:00.073Z" },
+    { url = "https://files.pythonhosted.org/packages/a5/1a/12b9ecaafd092cabef326306c6f21ed21dae406935c00891be0cfe93ef3d/onnxruntime_genai-0.20.0-cp311-cp311-manylinux_2_28_x86_64.whl", hash = "sha256:1fe6a73ad778b108e4688f8da919120bfd40f2bee9ec64a256d793112104a07e", size = 7552736, upload-time = "2026-11-14T20:27:02.235Z" },
+    { url = "https://files.pythonhosted.org/packages/7f/25/0c55ae6dc92574eb33c7fb92e9f0f8fd6200c05e0d703b69f3f0210869a1/onnxruntime_genai-0.20.0-cp311-cp311-win_amd64.whl", hash = "sha256:a5e92fea0c455132c44bd133864ce9e42baf4adb456942c2a8f6500c15e0d35a", size = 5146567, upload-time = "2026-11-14T20:27:04.481Z" },
+    { url = "https://files.pythonhosted.org/packages/38/b9/9f14f8b6e122d88faada7cb4061a28eeb6f10e8f5f9e5d438f272b707ccb/onnxruntime_genai-0.20.0-cp311-cp311-win_arm64.whl", hash = "sha256:a58998e881564539d3e8ed67bd7b48e091c583c62333241458cc08d06235ee16", size = 4963080, upload-time = "2026-11-14T20:27:06.494Z" },
 ]
 
 [[package]]

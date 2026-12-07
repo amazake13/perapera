@@ -63,17 +63,28 @@ def make_lid(config: dict):
 
 
 def make_translator(config: dict, sinks: list[Sink]):
-    """（Translator, LlamaServer か None）。サーバーは起動しない（ASR を読み込み終えてから start する。
-    読み込み中のメモリの山と重ねないため。docs/step5_report.md）。"""
-    from jaen_live.mt.llama_server import LlamaClient, LlamaServer
+    """（Translator, start / stop を持つもの か None）。翻訳のモデルはまだ読まない（ASR を読み込み終えてから
+    start する。読み込み中のメモリの山と重ねないため。docs/step5_report.md）。
+    engine が llama-server なら LlamaServer（url を指定したときは None）、onnx なら GenaiClient。"""
+    from jaen_live.mt.prompts import build_cat_prompt, build_prompt
     from jaen_live.mt.translator import Translator
 
     mt = config["mt"]
-    server = None if mt["url"] else LlamaServer(**mt["server"])
-    client = LlamaClient(mt["url"] or server.url, mt["sampling"], mt["max_tokens"])
+    if mt["engine"] == "onnx":
+        from jaen_live.mt.onnx_genai import GenaiClient
+
+        o = mt["onnx"]
+        client = server = GenaiClient(o["model"], mt["max_tokens"], o["device"], o["threads"])
+        prompt = build_cat_prompt
+    else:
+        from jaen_live.mt.llama_server import LlamaClient, LlamaServer
+
+        server = None if mt["url"] else LlamaServer(**mt["server"])
+        client = LlamaClient(mt["url"] or server.url, mt["sampling"], mt["max_tokens"])
+        prompt = build_prompt
     glossary = Glossary.load(config["glossary"]["path"]) if config["glossary"].get("path") else None
     translator = Translator(client, sinks, glossary, mt["context_sentences"], mt["hold_seconds"],
-                            mt["hold_cut_seconds"])
+                            mt["hold_cut_seconds"], prompt=prompt)
     return translator, server
 
 

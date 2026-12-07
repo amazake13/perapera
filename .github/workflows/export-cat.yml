@@ -35,7 +35,10 @@ jobs:
         run: |
           sudo mkdir -p $W && sudo chown $USER $W
           sudo swapoff -a || true
-          sudo fallocate -l 28G /mnt/swap-cat && sudo chmod 600 /mnt/swap-cat && sudo mkswap /mnt/swap-cat && sudo swapon /mnt/swap-cat
+          # 3.3b の書き出しは 40 GB 余り使う（0.8b で 11.8 GB だった）。元のモデルと出力のぶん 22 GB は残す
+          AVAIL=$(df --output=avail -BG /mnt | tail -1 | tr -dc 0-9)
+          SWAP=$(( AVAIL - 22 < 48 ? AVAIL - 22 : 48 ))
+          sudo fallocate -l ${SWAP}G /mnt/swap-cat && sudo chmod 600 /mnt/swap-cat && sudo mkswap /mnt/swap-cat && sudo swapon /mnt/swap-cat
           df -h / /mnt && free -g && nproc
 
       - uses: astral-sh/setup-uv@v6
@@ -67,6 +70,13 @@ jobs:
           cp $W/src/LICENSE $OUT/LICENSE
           ls -la $OUT && du -sh $OUT
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CAT-Translate-${{ matrix.size }}-onnx-int4
+          path: /mnt/cat/out/
+          compression-level: 0
+          retention-days: 7
+
       - name: Check against transformers
         run: |
           DTYPE=float32; [ "$SIZE" = "3.3b" ] && DTYPE=bfloat16
@@ -91,9 +101,3 @@ jobs:
             /mnt/cat/src-revision.txt
           if-no-files-found: ignore
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: CAT-Translate-${{ matrix.size }}-onnx-int4
-          path: /mnt/cat/out/
-          compression-level: 0
-          retention-days: 7

@@ -34,8 +34,10 @@ _FLUSH = object()
 class Translator:
     def __init__(self, client, sinks: list[Callable[[Event], None]], glossary=None,
                  context_sentences: int = 2, hold_seconds: float = 2.0, hold_cut_seconds: float = 12.0,
-                 slots: dict[str, int] | None = None, clock: Callable[[], float] = time.monotonic):
+                 slots: dict[str, int] | None = None, clock: Callable[[], float] = time.monotonic,
+                 prompt: Callable[..., str] = build_prompt):
         self.client = client
+        self.prompt = prompt
         self.sinks = sinks
         self.glossary = glossary
         self.hold_seconds = hold_seconds
@@ -105,7 +107,7 @@ class Translator:
         src = sentence.lang
         terms = self.glossary.terms_in(sentence.text, src) if self.glossary else []
         context = list(self._history[src])
-        prompt = build_prompt(sentence.text, OTHER[src], terms, context)
+        prompt = self.prompt(sentence.text, OTHER[src], terms, context)
         started = self.clock()
         try:
             text, timings = self.client.chat(prompt, slot=self.slots.get(src))

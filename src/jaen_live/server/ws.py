@@ -105,12 +105,17 @@ class Engine:
             self.translator, self.mt_server = make_translator(c, [self.emit])
             if self.glossary is not None:
                 self.translator.glossary = self.glossary
-            sinks.append(self.translator)
+            sinks.append(lambda event: self.translator and self.translator(event))
         core = build(c, sinks)
         if self.glossary is not None:
             core.pipeline.glossary = make_glossary(c, self.glossary)
         if self.mt_server:
-            self.mt_server.start()
+            try:
+                self.mt_server.start()
+            except Exception as e:  # noqa: BLE001  訳せなくても字幕（原文）は出す
+                log.exception("translation engine failed to start")
+                self.emit(Status({"message": f"翻訳なしで続けます：{type(e).__name__}: {e}"}))
+                self.translator = self.mt_server = None
         if self.translator:
             self.translator.start()
         self.core = core
@@ -278,7 +283,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--port", type=int, default=0, help="0 なら空いているポートを選ぶ")
     ap.add_argument("--print-llama-command", action="store_true",
                     help="llama-server の起動コマンドを JSON（argv、url）で出して終わる。Electron のメインプロセスが"
-                         "自分で起動・監視するときに、ターミナル版と同じ引数を使うため")
+                         "自分で起動・監視するときに、ターミナル版と同じ引数を使うため。翻訳の engine が onnx の"
+                         "ときは {\"engine\": \"onnx\"} を出す（サイドカーの中で訳すので llama-server は要らない）")
     ap.add_argument("--print-paths", action="store_true", help="モデルのフォルダなどを JSON で出して終わる")
     args = ap.parse_args(argv)
     config = cfg.load(args)
@@ -286,6 +292,9 @@ def main(argv: list[str] | None = None) -> int:
         print(_dumps({"models_dir": config["models_dir"]}))
         return 0
     if args.print_llama_command:
+        if config["mt"]["engine"] == "onnx":
+            print(_dumps({"engine": "onnx", "model": config["mt"]["onnx"]["model"]}))
+            return 0
         from jaen_live.mt.llama_server import LlamaServer
 
         server = LlamaServer(**config["mt"]["server"])

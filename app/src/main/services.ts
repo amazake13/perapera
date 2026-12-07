@@ -78,6 +78,7 @@ export class Services {
   private llama: Supervisor | null = null
   private sidecar: Supervisor | null = null
   private llamaUrl: string | null = null
+  private mtInSidecar = false // 翻訳の engine が onnx（CAT-Translate）：サイドカーの中で訳す
 
   constructor(
     private settings: AppSettings,
@@ -104,6 +105,7 @@ export class Services {
     await this.stop()
     this.sidecar = this.llama = null
     this.llamaUrl = null
+    this.mtInSidecar = false
     this.state.llama = { state: 'stopped' }
     await this.start()
   }
@@ -116,7 +118,7 @@ export class Services {
   private async startLlama(): Promise<void> {
     const base = sidecarBase(this.settings)
     const port = await freePort()
-    let printed: { argv: string[]; url: string }
+    let printed: { argv: string[]; url: string; engine?: string; model?: string }
     try {
       // llama-server の引数はターミナル版と同じもの（Python の LlamaServer）を使う
       const args = [...base.args, ...configArgs(this.settings), '--set', `mt.server.port=${port}`, '--print-llama-command']
@@ -124,6 +126,12 @@ export class Services {
       printed = JSON.parse(stdout.trim().split('\n').pop()!)
     } catch (e) {
       this.update('llama', { state: 'failed', detail: `翻訳なしで続けます：${e instanceof Error ? e.message : e}` })
+      return
+    }
+    if (printed.engine === 'onnx') {
+      // 読み込みはサイドカーがする（読めなければ、サイドカーが「翻訳なしで続けます」と知らせる）
+      this.mtInSidecar = true
+      this.update('llama', { state: 'ready', url: undefined, detail: `ONNX：${printed.model ?? ''}` })
       return
     }
     const [cmd, ...args] = printed.argv
@@ -147,7 +155,7 @@ export class Services {
 
   private async startSidecar(): Promise<void> {
     const base = sidecarBase(this.settings)
-    const mt = this.llamaUrl ? ['--translate', '--mt-url', this.llamaUrl] : []
+    const mt = this.llamaUrl ? ['--translate', '--mt-url', this.llamaUrl] : this.mtInSidecar ? ['--translate'] : []
     this.sidecar = new Supervisor({
       name: 'jaen-live-server',
       command: async () => ({ ...base, args: [...base.args, ...configArgs(this.settings), ...mt] }),

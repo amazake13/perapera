@@ -1,7 +1,7 @@
 import time
 
 from jaen_live.core.events import Metrics, Settled, Translation
-from jaen_live.mt.prompts import build_prompt
+from jaen_live.mt.prompts import build_cat_prompt, build_prompt
 from jaen_live.mt.sentences import SentenceBuffer, split
 from jaen_live.mt.translator import Translator
 
@@ -36,6 +36,12 @@ def test_prompt_templates():
     assert p.endswith("[Source Text]\nシントラへ行く。")
 
 
+def test_cat_prompt_is_the_model_card_form():
+    assert build_cat_prompt("こんにちは。", "en") == "Translate the following Japanese text into English.\n\nこんにちは。"
+    assert build_cat_prompt("Hi.", "ja", terms=[("a", "b")], context=["x"]) == (
+        "Translate the following English text into Japanese.\n\nHi.")
+
+
 class FakeClient:
     def __init__(self):
         self.prompts = []
@@ -62,3 +68,12 @@ def test_translator_orders_sentences_and_uses_context():
     m = [e.values for e in events if isinstance(e, Metrics)]
     assert m[2]["held"] and m[2]["translation_latency"] >= 0.05
     assert m[0]["speech_to_translation"] is not None
+
+
+def test_translator_uses_the_given_prompt_builder():
+    client, events = FakeClient(), []
+    t = Translator(client, [events.append], context_sentences=1, prompt=build_cat_prompt)
+    t.start()
+    t(Settled(0, "ja", "一つ目。二つ目。", by_pause=True))
+    t.close()
+    assert [p for p, _ in client.prompts] == [build_cat_prompt("一つ目。", "en"), build_cat_prompt("二つ目。", "en")]

@@ -45,6 +45,8 @@ lid = [
 onnx = [
     "sentencepiece>=0.2",
     "tokenizers>=0.22",
+    # 翻訳の CAT-Translate（ONNX int4。ステップ11）。Linux + NVIDIA で GPU を使うときは onnxruntime-genai-cuda に替える
+    "onnxruntime-genai>=0.20",
 ]
 # Electron のサイドカー（ステップ10、`jaen-live-server`）
 server = [

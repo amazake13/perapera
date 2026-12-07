@@ -1,7 +1,9 @@
 """CAT-Translate の ONNX（onnxruntime-genai）を、元の transformers 版と突き合わせる（CI の export-cat.yml）。
 
-1. トークン列：transformers の apply_chat_template（カードの使い方）と、アプリの形（onnx_genai.CAT_CHAT）を
-   og で encode したものが同じか。
+1. トークン列：元の tokenizer.json を tokenizers で読んで、チャットの形（onnx_genai.CAT_CHAT。transformers の
+   apply_chat_template の文字列と同じ）を encode したものと、og で encode したものが同じか。
+   transformers 5.26 の AutoTokenizer は、このモデルの tokenizer を1文字ずつに分けてしまう（"Translate" が
+   T・r・a…。tokenizers と sentencepiece はどちらも 24 トークンで一致）ので、トークン列は transformers で作らない。
 2. 訳文：同じプロンプトを両方で貪欲に訳し、一致した数と、文字の一致率（difflib）を出す。
    int4 は元と少し違ってよい。fp32 で書き出したもの（--expect-exact）は全部一致するはず（グラフの確認）。
 
@@ -15,12 +17,11 @@ import difflib
 import json
 import sys
 import time
-from collections.abc import Mapping
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from jaen_live.mt.onnx_genai import GenaiClient  # noqa: E402
+from jaen_live.mt.onnx_genai import CAT_CHAT, GenaiClient  # noqa: E402
 from jaen_live.mt.prompts import build_cat_prompt  # noqa: E402
 
 SENTENCES = {
@@ -56,31 +57,37 @@ def main() -> None:
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
-    tokenizer = AutoTokenizer.from_pretrained(args.hf)
+    from tokenizers import Tokenizer
+
+    tokenizer = AutoTokenizer.from_pretrained(args.hf)  # テンプレートの文字列と decode に使う
+    fast = Tokenizer.from_file(str(Path(args.hf) / "tokenizer.json"))
     model = AutoModelForCausalLM.from_pretrained(args.hf, dtype=getattr(torch, args.dtype)).eval()
     params = sum(p.numel() for p in model.parameters())
     dtype = str(next(model.parameters()).dtype)
     client = GenaiClient(args.onnx, max_tokens=args.max_tokens)
+    client.start()
 
     rows = []
     for src, target in (("ja", "en"), ("en", "ja")):
         for text in SENTENCES[src]:
             prompt = build_cat_prompt(text, target)
-            ref = tokenizer.apply_chat_template([{"role": "user", "content": prompt}], add_generation_prompt=True,
-                                                tokenize=True)
-            ref_ids = list(ref["input_ids"] if isinstance(ref, Mapping) else ref)
+            chat = tokenizer.apply_chat_template([{"role": "user", "content": prompt}], add_generation_prompt=True,
+                                                 tokenize=False)
+            if chat != CAT_CHAT.format(prompt):
+                sys.exit(f"chat template differs: {chat!r}")
+            ref_ids = fast.encode(chat, add_special_tokens=False).ids
             ids = client.encode(prompt)
             with torch.no_grad():
                 started = time.perf_counter()
                 out = model.generate(torch.tensor([ref_ids]), max_new_tokens=args.max_tokens, do_sample=False,
                                      eos_token_id=tokenizer.eos_token_id, pad_token_id=tokenizer.pad_token_id)
                 hf_seconds = time.perf_counter() - started
-            hf_text = tokenizer.decode(out[0, len(ref_ids):], skip_special_tokens=True).strip()
+            hf_text = fast.decode(out[0, len(ref_ids):].tolist(), skip_special_tokens=True).strip()
             started = time.perf_counter()
             onnx_text, timings = client.chat(prompt)
             onnx_seconds = time.perf_counter() - started
             row = {"dir": f"{src}-{target}", "src": text, "tokens_equal": [int(t) for t in ids] == ref_ids,
-                   "prompt_tokens": len(ref_ids), "transformers": hf_text, "onnx": onnx_text,
+                   "prompt_tokens": len(ref_ids), "onnx_prompt_tokens": len(ids), "transformers": hf_text, "onnx": onnx_text,
                    "exact": hf_text == onnx_text,
                    "similarity": round(difflib.SequenceMatcher(None, hf_text, onnx_text).ratio(), 3),
                    "transformers_seconds": round(hf_seconds, 2), "onnx_seconds": round(onnx_seconds, 3),

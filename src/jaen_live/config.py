@@ -66,6 +66,11 @@ DEFAULTS: dict[str, Any] = {
     "glossary": {"path": None, "asr": "boost", "pending": False},
     "mt": {
         "enabled": False,
+        # llama-server（Hy-MT2 の GGUF）| onnx（CAT-Translate の ONNX int4 を onnxruntime-genai で。ステップ11）
+        "engine": "llama-server",
+        # engine: onnx のとき。device：cpu | cuda（Linux + NVIDIA。onnxruntime-genai-cuda が要る）| dml
+        "onnx": {"model": f"{MODELS_DIR}/cat-translate/CAT-Translate-3.3b-onnx-int4", "device": "cpu",
+                 "threads": None},
         "url": None,  # 起動済みの llama-server を使うとき（例 http://127.0.0.1:8091）。None なら自分で起動する
         "server": {"binary": "llama-server",
                    "model": f"{MODELS_DIR}/hy-mt2/Hy-MT2-1.8B-GGUF/Hy-MT2-1.8B-Q4_K_M.gguf",
@@ -124,6 +129,8 @@ def add_arguments(ap: argparse.ArgumentParser) -> None:
     ap.add_argument("--translate", action="store_const", const=True, dest="mt_enabled",
                     help="確定した文を訳す（llama-server + Hy-MT2）")
     ap.add_argument("--mt-url", help="起動済みの llama-server の URL（省略すると自分で起動する）")
+    ap.add_argument("--mt-engine", choices=["llama-server", "onnx"],
+                    help="翻訳の動かし方（llama-server：Hy-MT2、onnx：CAT-Translate）")
     ap.add_argument("--metrics", type=Path, help="計測ログ（JSONL）の書き出し先")
     ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
                     help="任意の項目を上書きする（例: --set segmenter.pause_seconds=0.6）")
@@ -137,7 +144,7 @@ _FLAGS = {
     "max_phrase": "segmenter.max_phrase_seconds", "lid": "lid", "vad": "vad.kind",
     "glossary": "glossary.path", "glossary_asr": "glossary.asr",
     "glossary_pending": "glossary.pending", "metrics": "metrics", "mt_enabled": "mt.enabled",
-    "mt_url": "mt.url",
+    "mt_url": "mt.url", "mt_engine": "mt.engine",
 }
 
 

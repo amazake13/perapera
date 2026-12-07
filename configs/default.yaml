@@ -57,6 +57,11 @@ glossary:
   pending: false         # true なら途中結果にも語彙を使う（既定は確定だけ）
 mt:                      # 翻訳（docs/step6_report.md）
   enabled: false         # --translate で有効にする
+  engine: llama-server   # llama-server（Hy-MT2 の GGUF）| onnx（CAT-Translate の ONNX int4、onnxruntime-genai。docs/step11_report.md）
+  onnx:                  # engine: onnx のとき
+    model: models/cat-translate/CAT-Translate-3.3b-onnx-int4
+    device: cpu          # cpu | cuda（Linux + NVIDIA。onnxruntime-genai-cuda が要る）| dml
+    threads: null
   url: null              # 起動済みの llama-server を使うときの URL。null なら自分で起動する
   server:
     binary: llama-server

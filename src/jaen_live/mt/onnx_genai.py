@@ -41,16 +41,29 @@ def load_model(path: str | Path, device: str = "cpu", threads: int | None = None
 
 
 class GenaiClient:
+    """モデルは start() で読む（LlamaServer と同じ順に、ASR を読み終えてから読めるように）。"""
+
+    pid = None  # 別のプロセスではない（メモリはサイドカー自身に入る）
+
     def __init__(self, model: str | Path, max_tokens: int = 256, device: str = "cpu", threads: int | None = None,
                  chat_format: str = CAT_CHAT):
-        import onnxruntime_genai as og
-
-        self.og = og
-        self.model = load_model(model, device, threads)
-        self.tokenizer = og.Tokenizer(self.model)
-        self.eos = set(int(t) for t in np.atleast_1d(self.tokenizer.eos_token_ids))
+        self.path, self.device, self.threads = Path(model), device, threads
         self.max_tokens = max_tokens
         self.chat_format = chat_format
+        self.model = None
+
+    def start(self) -> None:
+        import onnxruntime_genai as og
+
+        if not (self.path / "genai_config.json").exists():
+            raise FileNotFoundError(f"translation model not found: {self.path}")
+        self.og = og
+        self.model = load_model(self.path, self.device, self.threads)
+        self.tokenizer = og.Tokenizer(self.model)
+        self.eos = set(int(t) for t in np.atleast_1d(self.tokenizer.eos_token_ids))
+
+    def stop(self) -> None:
+        self.model = self.tokenizer = None
 
     def encode(self, prompt: str) -> np.ndarray:
         return self.tokenizer.encode(self.chat_format.format(prompt))

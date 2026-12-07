@@ -65,7 +65,10 @@ jobs:
         run: |
           set -o pipefail
           OUT=$W/out/CAT-Translate-$SIZE-onnx-int4
-          /usr/bin/time -v $W/venv/bin/python -m onnxruntime_genai.models.builder -i $W/src -o $OUT -p int4 -e cpu \
+          # 3.3b はメモリが足りず、ランナー自体が応答しなくなって落ちたことがある。書き出しの処理だけ実メモリを
+          # 13 GB までにし（超えたぶんはスワップへ）、ランナーの分を残す
+          sudo systemd-run --scope -q -p MemoryMax=13G -p MemorySwapMax=infinity --uid=$(id -u) --gid=$(id -g) \
+            /usr/bin/time -v $W/venv/bin/python -m onnxruntime_genai.models.builder -i $W/src -o $OUT -p int4 -e cpu \
             -c $W/cache --extra_options algo_config=$ALGO 2> >(tee $W/time.txt >&2) | tail -30
           grep -E 'Maximum resident|Elapsed' $W/time.txt
           # builder は transformers で tokenizer を保存し直すが、transformers 5.26 はこのモデルの tokenizer を

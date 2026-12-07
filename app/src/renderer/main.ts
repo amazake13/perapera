@@ -556,11 +556,13 @@ async function applySettings(): Promise<void> {
     pendingDisplay: $<HTMLSelectElement>('opt-pending').value as PendingDisplay,
   }
   subs.mode = next.pendingDisplay!
-  const restart = next.translate !== settings.translate || next.serverArgs.join(' ') !== settings.serverArgs.join(' ')
+  // 翻訳の動かし方を変えたら、llama-server を起動するかどうかから決め直す（メインプロセスが起動し直す）
+  const mtChanged = Object.keys(changes).some((key) => key === 'mt.engine' || key.startsWith('mt.onnx.'))
+  const restart = next.translate !== settings.translate || next.serverArgs.join(' ') !== settings.serverArgs.join(' ') || mtChanged
   settings = next
   scheduleRender()
   if (!restart && Object.keys(changes).length) send(JSON.stringify({ type: 'config', set: changes }))
-  await window.jaen.saveSettings(settings, false)
+  await window.jaen.saveSettings(settings, mtChanged)
 }
 
 // -- glossary ------------------------------------------------------------------------

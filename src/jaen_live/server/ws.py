@@ -293,7 +293,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.print_llama_command:
         if config["mt"]["engine"] == "onnx":
-            print(_dumps({"engine": "onnx", "model": config["mt"]["onnx"]["model"]}))
+            from jaen_live.core.app import onnx_mt_path
+
+            print(_dumps({"engine": "onnx", "model": str(onnx_mt_path(config))}))
             return 0
         from jaen_live.mt.llama_server import LlamaServer
 

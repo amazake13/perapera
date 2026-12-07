@@ -69,8 +69,8 @@ DEFAULTS: dict[str, Any] = {
         # llama-server（Hy-MT2 の GGUF）| onnx（CAT-Translate の ONNX int4 を onnxruntime-genai で。ステップ11）
         "engine": "llama-server",
         # engine: onnx のとき。device：cpu | cuda（Linux + NVIDIA。onnxruntime-genai-cuda が要る）| dml
-        "onnx": {"model": f"{MODELS_DIR}/cat-translate/CAT-Translate-3.3b-onnx-int4", "device": "cpu",
-                 "threads": None},
+        # model：フォルダ（名前だけなら models_dir/cat-translate/ の下）
+        "onnx": {"model": "CAT-Translate-3.3b-onnx-int4", "device": "cpu", "threads": None},
         "url": None,  # 起動済みの llama-server を使うとき（例 http://127.0.0.1:8091）。None なら自分で起動する
         "server": {"binary": "llama-server",
                    "model": f"{MODELS_DIR}/hy-mt2/Hy-MT2-1.8B-GGUF/Hy-MT2-1.8B-Q4_K_M.gguf",

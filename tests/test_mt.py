@@ -77,3 +77,14 @@ def test_translator_uses_the_given_prompt_builder():
     t(Settled(0, "ja", "一つ目。二つ目。", by_pause=True))
     t.close()
     assert [p for p, _ in client.prompts] == [build_cat_prompt("一つ目。", "en"), build_cat_prompt("二つ目。", "en")]
+
+
+def test_onnx_model_name_resolves_under_models_dir():
+    from pathlib import Path
+
+    from jaen_live.core.app import onnx_mt_path
+
+    config = {"models_dir": "/m", "mt": {"onnx": {"model": "CAT-Translate-0.8b-onnx-int4"}}}
+    assert onnx_mt_path(config) == Path("/m/cat-translate/CAT-Translate-0.8b-onnx-int4")
+    config["mt"]["onnx"]["model"] = "/x/y"
+    assert onnx_mt_path(config) == Path("/x/y")

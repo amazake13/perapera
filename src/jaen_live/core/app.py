@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from jaen_live.asr.base import ASRBackend, create
 from jaen_live.audio.segmenter import PhraseSegmenter, SegmenterConfig
@@ -62,6 +63,15 @@ def make_lid(config: dict):
     return None
 
 
+def onnx_mt_path(config: dict) -> Path:
+    """mt.onnx.model がフォルダの名前だけなら、モデルのフォルダの cat-translate/ の下とみなす（アプリの設定画面から
+    置き場所を気にせずに選べるように）。"""
+    path = Path(config["mt"]["onnx"]["model"])
+    if not path.is_absolute() and len(path.parts) == 1:
+        return Path(config["models_dir"]) / "cat-translate" / path
+    return path
+
+
 def make_translator(config: dict, sinks: list[Sink]):
     """（Translator, start / stop を持つもの か None）。翻訳のモデルはまだ読まない（ASR を読み込み終えてから
     start する。読み込み中のメモリの山と重ねないため。docs/step5_report.md）。
@@ -74,7 +84,7 @@ def make_translator(config: dict, sinks: list[Sink]):
         from jaen_live.mt.onnx_genai import GenaiClient
 
         o = mt["onnx"]
-        client = server = GenaiClient(o["model"], mt["max_tokens"], o["device"], o["threads"])
+        client = server = GenaiClient(onnx_mt_path(config), mt["max_tokens"], o["device"], o["threads"])
         prompt = build_cat_prompt
     else:
         from jaen_live.mt.llama_server import LlamaClient, LlamaServer

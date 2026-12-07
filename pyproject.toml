@@ -1,0 +1,92 @@
+[project]
+name = "jaen-live"
+version = "0.1.0"
+license = "Apache-2.0"
+description = "日英の同時翻訳プロトタイプ（VAD → 言語判定 → 文字起こし → 翻訳 → 字幕）"
+readme = "README.md"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "numpy",
+    "soundfile",
+    "pyyaml",
+    # Silero VAD などで全ランタイム共通に使う。jacer の読み推定（pyopenjtalk-plus の「何」）もこれを使う
+    "onnxruntime",
+    "rich",          # ターミナルの字幕表示
+    "sounddevice",   # マイク入力（Mac は CoreAudio、Windows は WASAPI）
+    "scipy",         # 16 kHz 以外で開いたマイクの変換
+    "fugashi",       # 語彙の読みで照合する後処理（glossary/reading_match.py）
+    "unidic-lite",
+    "psutil>=7.2 ; sys_platform != 'darwin'",  # Windows / Linux のメモリ計測（Mac は proc_pid_rusage）
+]
+
+[project.scripts]
+jaen-live = "jaen_live.cli:main"
+jaen-live-server = "jaen_live.server.ws:main"  # Electron のサイドカー（ステップ10）
+
+[project.optional-dependencies]
+# runtime: nemo（基準実装。Mac / Linux。Windows には入れない）
+nemo = [
+    "nemo-toolkit[asr]>=2.7.3,<2.8; sys_platform != 'win32'",
+    "haas-asr; sys_platform != 'win32'",
+    # Mac では shims/fla-torch（純 PyTorch 版）、Linux では本物の fla を使う（[tool.uv.sources]）
+    "flash-linear-attention==0.5.2; sys_platform != 'win32'",
+    "librosa; sys_platform != 'win32'",
+]
+# 日本語 CER（Haas の公式評価と同じ jacer v1.2）
+eval = [
+    "jacer",
+    "sacrebleu>=2.4",
+    "whisper-normalizer>=0.1",
+]
+lid = [
+    "speechbrain>=1.1.2,<1.2",
+]
+# runtime: onnx（ステップ8。torch なしで動く。Haas / Parakeet の SentencePiece と Nemotron の tokenizer.json）
+onnx = [
+    "sentencepiece>=0.2",
+    "tokenizers>=0.22",
+]
+# Electron のサイドカー（ステップ10、`jaen-live-server`）
+server = [
+    "websockets>=15",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+]
+
+[tool.uv]
+# Haas-ASR の pyproject と同じ。NeMo 2.7.3 の CUDA graph デコーダが実行時のコンパイルで
+# 共有の bytes 定数を壊す問題を避けるため、インストール時に全部コンパイルしておく。
+compile-bytecode = true
+# Haas-ASR（acc614f）の override をそのまま写したもの。
+override-dependencies = [
+    "fsspec[http]>=2026.6.0",
+    "hydra-core>=1.3.8",
+    "packaging>=26.3",
+    "transformers>=5.10.0",
+    "virtualenv>=21.14.9",
+]
+environments = [
+    "sys_platform == 'darwin'",
+    "sys_platform == 'win32'",
+    "sys_platform == 'linux'",
+]
+
+[tool.uv.sources]
+haas-asr = { git = "https://github.com/third-intelligence/Haas-ASR", rev = "acc614f68769dcbfae9dba96b48439c4a66295af" }
+flash-linear-attention = [
+    { path = "shims/fla-torch", editable = true, marker = "sys_platform == 'darwin'" },
+]
+jacer = { git = "https://github.com/third-intelligence/jacer.git", rev = "b861959fe0a8f67f47c848d19c1a9cb8a32e1c2e" }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/jaen_live"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

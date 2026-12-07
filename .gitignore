@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+research/
+runs/
+*.nemo
+*.onnx
+*.onnx.data
+*.gguf
+/models
+/data

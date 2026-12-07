@@ -1,0 +1,80 @@
+# 既定の設定。コマンドライン引数（--asr-en nemotron など）で上書きできる。
+runtime: onnx            # onnx | nemo | mlx（既定は onnx。nemo は比較用の基準実装）
+device: auto             # auto | cpu | mps | cuda（onnx は cpu | cuda | dml | coreml。mps は cpu として扱う）
+lang: ja                 # lid: none のときに使う言語
+models_dir: models
+asr:
+  ja: haas               # haas | nemotron
+  en: parakeet           # parakeet | nemotron
+  nemotron:              # transformers で読む（NeMo 2.7 にクラスがないため）
+    model: models/nemotron/nemotron-3.5-asr-streaming-0.6b
+    encoder_dtype: auto  # auto：MPS なら float16
+    mode: reread         # reread | native
+    chunk_ms: 560        # native のときだけ使う（80 / 320 / 560 / 1120）
+    language: fixed      # fixed | auto
+  haas:                  # 残りの項目はそのまま HaasNemo に渡す（decoder_device など）
+    model: models/haas/Haas-ja-v1.0/Haas-ja-v1.0.nemo
+    encoder_dtype: auto  # auto：MPS なら float16（docs/step2_report.md）
+  parakeet:
+    model: models/parakeet/parakeet-tdt-0.6b-v2/parakeet-tdt-0.6b-v2.nemo
+    encoder_dtype: auto
+onnx:                    # runtime: onnx のとき（docs/step8_report.md）
+  haas:
+    model: models/haas/Haas-ja-v1.0-onnx
+    quantization: null   # null（float32）| int8（エンコーダだけ INT8）。--quantization でも指定できる
+  parakeet:
+    model: models/parakeet/parakeet-tdt-0.6b-v2-onnx
+    quantization: null
+  nemotron:              # int4 版。チャンクは 560 ms に固定。mode と language は asr.nemotron の値を使う
+    model: models/nemotron/nemotron-3.5-asr-streaming-0.6b-onnx-int4
+  threads: null          # onnxruntime のスレッド数（null なら既定）
+pending:
+  source: reread         # reread | nemotron_native | none
+  interval_ms: 350       # 途中結果を読み直す間隔 Δ（Mac・MPS で最大長 10 秒のとき。docs/step2_report.md）
+lid: none                # none | ecapa | nemotron_tag
+lid_seconds: 1.0         # ecapa：フレーズの発話（VAD の判定）がこの秒数たまったら判定（足りないフレーズは直前の言語）
+ecapa:
+  model: models/ecapa/lang-id-voxlingua107-ecapa
+  device: cpu
+  onnx_model: models/ecapa/lang-id-voxlingua107-ecapa-onnx  # runtime: onnx のとき
+segmenter:
+  pause_seconds: 0.7
+  max_phrase_seconds: 10.0   # 公式デモは 14。Mac では 10 にすると Δ を 490→350 ms にできる
+  cut_search_seconds: 3.0     # 長さで切るとき、VAD の無音が見つからなければ、最後のこの秒数で一番静かな所
+  pause_search_seconds: 6.0   # 長さで切るとき、最後のこの秒数の中で VAD の無音が一番長く続く所を探す
+  min_audio_seconds: 0.8
+  min_speech_seconds: 0.3
+  pre_roll_seconds: 0.5       # VAD が発話と判定する前のこの秒数もフレーズに含める（小さい声の語頭落ち対策）
+vad:
+  kind: silero           # silero | rms（rms は Haas 公式デモと同じ音量しきい値）
+  threshold: 0.35       # 0.5 だと声の小さい話者を落とす（docs/step3_report.md）。抜けるのは 0.15 下（0.2）
+  neg_threshold: null    # 発話から抜けるしきい値。null なら threshold − 0.15
+  model: models/silero-vad/silero_vad.onnx
+  silence_rms: 0.012     # kind: rms のときの無音のしきい値
+glossary:
+  path: null             # 語彙ファイル（YAML / JSON。glossary/ を参照）
+  asr: boost             # none | boost | post | boost+post（docs/step4_report.md）
+  pending: false         # true なら途中結果にも語彙を使う（既定は確定だけ）
+mt:                      # 翻訳（docs/step6_report.md）
+  enabled: false         # --translate で有効にする
+  url: null              # 起動済みの llama-server を使うときの URL。null なら自分で起動する
+  server:
+    binary: llama-server
+    model: models/hy-mt2/Hy-MT2-1.8B-GGUF/Hy-MT2-1.8B-Q4_K_M.gguf
+    host: 127.0.0.1
+    port: 8091
+    ctx_size: 2048       # スロット2つで分ける（1つ 1024 トークン）
+    parallel: 2          # スロットは ja→en と en→ja に1つずつ（プロンプトキャッシュを方向ごとに残す）
+    gpu_layers: auto     # auto：Mac（Metal）と nvidia-smi がある環境は 99、それ以外（Windows CPU）は 0
+    threads: null
+    log: null            # llama-server の出力の書き出し先
+  sampling:              # Hy-MT2 1.8B の推奨値（モデルカード）
+    temperature: 0.7
+    top_p: 0.6
+    top_k: 20
+    repeat_penalty: 1.05
+  max_tokens: 256
+  context_sentences: 2   # 文脈に入れる、同じ言語の直前の文の数
+  hold_seconds: 0.0      # 間で区切れたフレーズの、文末のない断片を待つ秒数（次の確定は早くて 2.3 秒後。docs/step6_report.md）
+  hold_cut_seconds: 12.0 # 最大長で切ったフレーズの断片を待つ秒数（続きは次のフレーズにある）
+metrics: null            # 計測ログ（JSONL）の書き出し先

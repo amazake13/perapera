@@ -1,0 +1,47 @@
+# ステップ4の評価用の語彙。FLEURS ja test の正解に出てくる固有名詞から選んだ（評価セットから選んだので、
+# 語彙ありの改善は実際より大きく出る）。前半は Haas が語彙なしで誤った語、後半は正しく書けた語
+# （語彙を入れて悪くならないかを見る）。英語の表記は Claude が付けた。
+alpha: 1.0   # boosting の強さ（docs/step4_report.md）。省略時も 1.0
+terms:
+  # 語彙なしで誤った語
+  - {ja: シントラ, en: Sintra}
+  - {ja: カボ・ダ・ロカ, reading: [かぼだろか], en: Cabo da Roca}
+  - {ja: カタルーニャ語, reading: [かたるーにゃご], en: Catalan}
+  - {ja: プリトヴィッツェ, en: Plitvice}
+  - {ja: シェンゲン, en: Schengen}
+  - {ja: シュワルツェネッガー, en: Schwarzenegger}
+  - {ja: ロイヤルベンガルトラ, en: Royal Bengal tiger}
+  - {ja: クンダリーニ, en: Kundalini}
+  - {ja: アデンブルック, en: Addenbrooke's}
+  - {ja: ブエノスアイレス, en: Buenos Aires}
+  - {ja: ポフツカワ, en: Pohutukawa}
+  - {ja: ドラヴィッド, en: Dravid}
+  - {ja: サンピエトロ, en: Saint Peter's}
+  - {ja: メンドーサ, en: Mendoza}
+  - {ja: ウプサラ, en: Uppsala}
+  - {ja: セプルベダ, en: Sepúlveda}
+  - {ja: マチュピチュ, en: Machu Picchu}
+  - {ja: イェリネク, en: Jelinek}
+  - {ja: ニューオリンズ, en: New Orleans}
+  - {ja: キルヒナー, en: Kirchner}
+  - {ja: サンクトペテルブルク, en: Saint Petersburg}
+  - {ja: ニラゴンゴ, en: Nyiragongo}
+  - {ja: グリニッジ, en: Greenwich}
+  # 語彙なしで正しく書けた語
+  - {ja: バルセロナ, en: Barcelona}
+  - {ja: カサブランカ, en: Casablanca}
+  - {ja: モロッコ, en: Morocco}
+  - {ja: ガジアンテップ, en: Gaziantep}
+  - {ja: ファーガソン, en: Ferguson}
+  - {ja: エアロスミス, en: Aerosmith}
+  - {ja: アリストテレス, en: Aristotle}
+  - {ja: ポルトガル, en: Portugal}
+  - {ja: フォークランド, en: Falkland}
+  - {ja: ベルリン, en: Berlin}
+  - {ja: オリンピック, en: Olympics}
+  - {ja: カリフォルニア, en: California}
+  - {ja: バチカン, en: Vatican}
+  - {ja: スンダルバンス, en: Sundarbans}
+  - {ja: アフリカ, en: Africa}
+  - {ja: ヨーロッパ, en: Europe}
+  - {ja: インターネット, en: Internet}

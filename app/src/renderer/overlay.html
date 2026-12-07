@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'" />
+    <title>perapera 字幕</title>
+    <link rel="stylesheet" href="fonts.css" />
+    <style>
+      html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+      body {
+        box-sizing: border-box; /* padding を含めて窓の高さに収める（はみ出すと一番新しい行の下が切れる） */
+        display: flex; flex-direction: column;
+        padding: 14px 22px; border-radius: 16px;
+        background: rgba(12, 16, 24, var(--alpha, 0.6));
+        color: #f4f6fa;
+        font: 600 var(--size, 28px)/1.4 'IBM Plex Sans JP', system-ui, -apple-system, 'Segoe UI', 'Hiragino Sans', 'Yu Gothic UI', sans-serif;
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+        -webkit-app-region: drag; /* 枠がないので、どこを掴んでも動かせるようにする */
+        user-select: none;
+      }
+      /* 新しい行を下に寄せる。収まらない古い行は上で切れるので、切れ目をぼかす */
+      #lines {
+        flex: 1; min-height: 0; overflow: hidden;
+        display: flex; flex-direction: column; justify-content: flex-end; gap: 10px;
+        mask-image: linear-gradient(transparent, #000 0.9em);
+      }
+      .line { display: grid; grid-template-columns: 0.32em 1fr; column-gap: 0.45em; }
+      .dot { width: 0.32em; height: 0.32em; margin-top: 0.55em; border-radius: 50%; background: #7d8596; }
+      .ja .dot { background: #8c9dff; }
+      .en .dot { background: #e3ad48; }
+      .src { grid-column: 2; }
+      .pending .src { color: #b9bfcb; }
+      .tgt { grid-column: 2; color: #ffffff; font-weight: 400; font-size: 0.88em; opacity: 0.92; }
+    </style>
+  </head>
+  <body>
+    <main id="lines"></main>
+    <script src="overlay.js"></script>
+  </body>
+</html>

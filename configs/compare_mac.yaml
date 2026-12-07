@@ -1,0 +1,41 @@
+# tools/compare.py の組み合わせ（Mac）。env は表の「動作環境」の列。args は jaen-live にそのまま渡す。
+# precision：fp16-enc はエンコーダだけ float16（MPS の既定。前処理とデコードは CPU・float32）
+env: mac-m1
+wavs:   # make_stream_wav.py の出力（.json が正解）
+  ja: data/stream/stream_ja.wav
+  en: data/stream/stream_en.wav
+runs:
+  - {name: haas-nemo-mps,      backend: haas,     impl: nemo, precision: fp16-enc, mode: reread, device: mps, lang: ja, args: [--device, mps]}
+  - {name: haas-nemo-cpu,      backend: haas,     impl: nemo, precision: fp32, mode: reread, device: cpu, lang: ja, args: [--device, cpu]}
+  - {name: parakeet-nemo-mps,  backend: parakeet, impl: nemo, precision: fp16-enc, mode: reread, device: mps, lang: en, args: [--lang, en, --device, mps]}
+  - {name: parakeet-nemo-cpu,  backend: parakeet, impl: nemo, precision: fp32, mode: reread, device: cpu, lang: en, args: [--lang, en, --device, cpu]}
+  - {name: nemotron-hf-reread-ja,   backend: nemotron, impl: hf, precision: fp16-enc, mode: reread, chunk_ms: 560, device: mps, lang: ja,
+     args: [--asr-ja, nemotron, --nemotron-chunk-ms, "560"]}
+  - {name: nemotron-hf-native560-ja, backend: nemotron, impl: hf, precision: fp16-enc, mode: native, chunk_ms: 560, device: mps, lang: ja,
+     args: [--asr-ja, nemotron, --nemotron-mode, native, --pending, nemotron_native, --nemotron-chunk-ms, "560"]}
+  - {name: nemotron-hf-native320-ja, backend: nemotron, impl: hf, precision: fp16-enc, mode: native, chunk_ms: 320, device: mps, lang: ja,
+     args: [--asr-ja, nemotron, --nemotron-mode, native, --pending, nemotron_native, --nemotron-chunk-ms, "320"]}
+  - {name: nemotron-hf-reread-en,   backend: nemotron, impl: hf, precision: fp16-enc, mode: reread, chunk_ms: 560, device: mps, lang: en,
+     args: [--lang, en, --asr-en, nemotron, --nemotron-chunk-ms, "560"]}
+  - {name: nemotron-hf-native560-en, backend: nemotron, impl: hf, precision: fp16-enc, mode: native, chunk_ms: 560, device: mps, lang: en,
+     args: [--lang, en, --asr-en, nemotron, --nemotron-mode, native, --pending, nemotron_native, --nemotron-chunk-ms, "560"]}
+  - {name: nemotron-hf-native320-en, backend: nemotron, impl: hf, precision: fp16-enc, mode: native, chunk_ms: 320, device: mps, lang: en,
+     args: [--lang, en, --asr-en, nemotron, --nemotron-mode, native, --pending, nemotron_native, --nemotron-chunk-ms, "320"]}
+  # ステップ8：ONNX（onnxruntime、CPU）。Nemotron は onnx-community の int4 版（チャンク 560 ms 固定）
+  - {name: haas-onnx-fp32,     backend: haas,     impl: onnx, precision: fp32, mode: reread, device: cpu, lang: ja,
+     args: [--runtime, onnx]}
+  - {name: haas-onnx-int8,     backend: haas,     impl: onnx, precision: int8-enc, mode: reread, device: cpu, lang: ja,
+     args: [--runtime, onnx, --quantization, int8]}
+  - {name: parakeet-onnx-fp32, backend: parakeet, impl: onnx, precision: fp32, mode: reread, device: cpu, lang: en,
+     args: [--runtime, onnx, --lang, en]}
+  - {name: parakeet-onnx-int8, backend: parakeet, impl: onnx, precision: int8-enc, mode: reread, device: cpu, lang: en,
+     args: [--runtime, onnx, --lang, en, --quantization, int8]}
+  - {name: nemotron-onnx-reread-ja,   backend: nemotron, impl: onnx, precision: int4, mode: reread, chunk_ms: 560,
+     device: cpu, lang: ja, args: [--runtime, onnx, --asr-ja, nemotron]}
+  - {name: nemotron-onnx-native560-ja, backend: nemotron, impl: onnx, precision: int4, mode: native, chunk_ms: 560,
+     device: cpu, lang: ja, args: [--runtime, onnx, --asr-ja, nemotron, --nemotron-mode, native, --pending, nemotron_native]}
+  - {name: nemotron-onnx-reread-en,   backend: nemotron, impl: onnx, precision: int4, mode: reread, chunk_ms: 560,
+     device: cpu, lang: en, args: [--runtime, onnx, --lang, en, --asr-en, nemotron]}
+  - {name: nemotron-onnx-native560-en, backend: nemotron, impl: onnx, precision: int4, mode: native, chunk_ms: 560,
+     device: cpu, lang: en, args: [--runtime, onnx, --lang, en, --asr-en, nemotron, --nemotron-mode, native,
+                                   --pending, nemotron_native]}

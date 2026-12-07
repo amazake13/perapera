@@ -1,0 +1,14 @@
+# Windows（CPU）向け：onnxruntime だけで動かす（ステップ9）。
+# モデルの置き場所は環境変数 JAEN_LIVE_MODELS（中の並びは Mac の外付けと同じ）。
+runtime: onnx
+device: cpu
+lid: ecapa               # ECAPA も ONNX（docs/step8_report.md）
+onnx:
+  haas: {quantization: int8}       # CPU ではエンコーダ INT8（CER +0.45、2.3 倍速い。step8）
+  parakeet: {quantization: int8}   # WER +0.23
+  threads: null
+pending:
+  source: reread         # M1 の CPU では INT8 の確定の読みが最大 0.25 秒で間に合った（step8）。Windows で測って、間に合わなければ nemotron_native にする
+mt:
+  server: {gpu_layers: 0}          # CPU ビルドの llama-server
+  context_sentences: 1             # CPU では prefill が遅いので、文脈は直前1文から（spec のステップ9）

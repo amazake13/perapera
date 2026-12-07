@@ -1,0 +1,274 @@
+{
+ "note": "アプリ（app/src/main/models.ts）が使うモデルの一覧。path はモデルフォルダ（JAEN_LIVE_MODELS）からの相対。url のあるものは落とし、asset のものはリポジトリの assets/models から写し、どちらもないものはフォルダから取り込む。size と sha256 は外付けにある実物（同じ rev から落としたもの）で取った。",
+ "models": [
+  {
+   "id": "silero-vad",
+   "label": "Silero VAD（声の区間）",
+   "use": "全部",
+   "license": "MIT",
+   "license_url": "https://github.com/snakers4/silero-vad/blob/v6.3/LICENSE",
+   "files": [
+    {
+     "path": "silero-vad/silero_vad.onnx",
+     "url": "https://raw.githubusercontent.com/snakers4/silero-vad/v6.3/src/silero_vad/data/silero_vad.onnx",
+     "size": 2204103,
+     "sha256": "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31"
+    }
+   ]
+  },
+  {
+   "id": "haas-onnx",
+   "label": "Haas-ja-v1.0（日本語 ASR、ONNX INT8）",
+   "use": "日本語",
+   "license": "Apache-2.0",
+   "license_url": "https://huggingface.co/amazake13/Haas-ja-v1.0-onnx",
+   "files": [
+    {
+     "path": "haas/Haas-ja-v1.0-onnx/encoder-model.int8.onnx",
+     "url": "https://huggingface.co/amazake13/Haas-ja-v1.0-onnx/resolve/89c5672e38159a6bd602a2d5d252d5eefd9bb59e/encoder-model.int8.onnx",
+     "size": 652282620,
+     "sha256": "686a1177a53bce14769e988050380ad0c2cde884a4d47810737099743841d25c"
+    },
+    {
+     "path": "haas/Haas-ja-v1.0-onnx/decoder_joint-model.onnx",
+     "url": "https://huggingface.co/amazake13/Haas-ja-v1.0-onnx/resolve/89c5672e38159a6bd602a2d5d252d5eefd9bb59e/decoder_joint-model.onnx",
+     "size": 27782923,
+     "sha256": "46d205b0e00276303abb94c7b0dfc0d7d536d88894572401ba486a320cadcdd2"
+    },
+    {
+     "path": "haas/Haas-ja-v1.0-onnx/features.npz",
+     "asset": true
+    },
+    {
+     "path": "haas/Haas-ja-v1.0-onnx/tokenizer.model",
+     "asset": true
+    },
+    {
+     "path": "haas/Haas-ja-v1.0-onnx/decoding.json",
+     "asset": true
+    }
+   ]
+  },
+  {
+   "id": "haas-onnx-fp32",
+   "label": "Haas-ja-v1.0（日本語 ASR、ONNX fp32）",
+   "use": "Mac・Linux の既定（fp32）で使う。Windows の既定は INT8 なので任意（INT8 より精度が少し上で、CPU では遅い）",
+   "license": "Apache-2.0",
+   "license_url": "https://huggingface.co/amazake13/Haas-ja-v1.0-onnx",
+   "optional": ["win32"],
+   "files": [
+    {
+     "path": "haas/Haas-ja-v1.0-onnx/encoder-model.onnx",
+     "url": "https://huggingface.co/amazake13/Haas-ja-v1.0-onnx/resolve/89c5672e38159a6bd602a2d5d252d5eefd9bb59e/encoder-model.onnx",
+     "size": 41843495,
+     "sha256": "433d4cad8bc1f4ecd92957c105ad29f8c878bfa83312dde553069eea1a23b166"
+    },
+    {
+     "path": "haas/Haas-ja-v1.0-onnx/encoder-model.onnx.data",
+     "url": "https://huggingface.co/amazake13/Haas-ja-v1.0-onnx/resolve/89c5672e38159a6bd602a2d5d252d5eefd9bb59e/encoder-model.onnx.data",
+     "size": 2435420160,
+     "sha256": "7aa9d630b66a2317f615c7094c201ca1049d3b14b0a2515f42a8eea0c17e410a"
+    },
+    {
+     "path": "haas/Haas-ja-v1.0-onnx/decoder_joint-model.onnx",
+     "url": "https://huggingface.co/amazake13/Haas-ja-v1.0-onnx/resolve/89c5672e38159a6bd602a2d5d252d5eefd9bb59e/decoder_joint-model.onnx",
+     "size": 27782923,
+     "sha256": "46d205b0e00276303abb94c7b0dfc0d7d536d88894572401ba486a320cadcdd2"
+    },
+    {
+     "path": "haas/Haas-ja-v1.0-onnx/features.npz",
+     "asset": true
+    },
+    {
+     "path": "haas/Haas-ja-v1.0-onnx/tokenizer.model",
+     "asset": true
+    },
+    {
+     "path": "haas/Haas-ja-v1.0-onnx/decoding.json",
+     "asset": true
+    }
+   ]
+  },
+  {
+   "id": "parakeet-onnx",
+   "label": "Parakeet TDT 0.6B v2（英語 ASR、ONNX INT8）",
+   "use": "英語",
+   "license": "CC-BY-4.0",
+   "license_url": "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v2-onnx",
+   "files": [
+    {
+     "path": "parakeet/parakeet-tdt-0.6b-v2-onnx/encoder-model.int8.onnx",
+     "url": "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v2-onnx/resolve/0bbb45a3365852604aef28b538a8f066f4ccaa85/encoder-model.int8.onnx",
+     "size": 652184014,
+     "sha256": "3e0581fda6ab843888b51e56d7ee78b6d5bc3237ec113af1f732d1d5286aa155"
+    },
+    {
+     "path": "parakeet/parakeet-tdt-0.6b-v2-onnx/decoder_joint-model.onnx",
+     "url": "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v2-onnx/resolve/0bbb45a3365852604aef28b538a8f066f4ccaa85/decoder_joint-model.onnx",
+     "size": 35792059,
+     "sha256": "cbb52a07bd70ab5b67f8439d4b3cd8704b18467b4430bcacb5adabe154b8d191"
+    },
+    {
+     "path": "parakeet/parakeet-tdt-0.6b-v2-onnx/features.npz",
+     "asset": true
+    },
+    {
+     "path": "parakeet/parakeet-tdt-0.6b-v2-onnx/tokenizer.model",
+     "asset": true
+    },
+    {
+     "path": "parakeet/parakeet-tdt-0.6b-v2-onnx/decoding.json",
+     "asset": true
+    }
+   ]
+  },
+  {
+   "id": "parakeet-onnx-fp32",
+   "label": "Parakeet TDT 0.6B v2（英語 ASR、ONNX fp32）",
+   "use": "Mac・Linux の既定（fp32）で使う。Windows の既定は INT8 なので任意",
+   "license": "CC-BY-4.0",
+   "license_url": "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v2-onnx",
+   "files": [
+    {
+     "path": "parakeet/parakeet-tdt-0.6b-v2-onnx/encoder-model.onnx",
+     "url": "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v2-onnx/resolve/0bbb45a3365852604aef28b538a8f066f4ccaa85/encoder-model.onnx",
+     "size": 41770866,
+     "sha256": "3987bcd28175d829d12888a996a84e8f62a0e374d9ffd640662c1515adc679d3"
+    },
+    {
+     "path": "parakeet/parakeet-tdt-0.6b-v2-onnx/encoder-model.onnx.data",
+     "url": "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v2-onnx/resolve/0bbb45a3365852604aef28b538a8f066f4ccaa85/encoder-model.onnx.data",
+     "size": 2435420160,
+     "sha256": "4dab7362d4874d85965045b1e41b2d61dd2cc0fb25671a7f6b3dc47bf120cc41"
+    },
+    {
+     "path": "parakeet/parakeet-tdt-0.6b-v2-onnx/decoder_joint-model.onnx",
+     "url": "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v2-onnx/resolve/0bbb45a3365852604aef28b538a8f066f4ccaa85/decoder_joint-model.onnx",
+     "size": 35792059,
+     "sha256": "cbb52a07bd70ab5b67f8439d4b3cd8704b18467b4430bcacb5adabe154b8d191"
+    },
+    {
+     "path": "parakeet/parakeet-tdt-0.6b-v2-onnx/features.npz",
+     "asset": true
+    },
+    {
+     "path": "parakeet/parakeet-tdt-0.6b-v2-onnx/tokenizer.model",
+     "asset": true
+    },
+    {
+     "path": "parakeet/parakeet-tdt-0.6b-v2-onnx/decoding.json",
+     "asset": true
+    }
+   ],
+   "optional": ["win32"]
+  },
+  {
+   "id": "ecapa-onnx",
+   "label": "ECAPA VoxLingua107（言語判定、ONNX）",
+   "use": "日英の判定",
+   "license": "Apache-2.0",
+   "license_url": "https://huggingface.co/amazake13/lang-id-voxlingua107-ecapa-onnx",
+   "files": [
+    {
+     "path": "ecapa/lang-id-voxlingua107-ecapa-onnx/ecapa.onnx",
+     "url": "https://huggingface.co/amazake13/lang-id-voxlingua107-ecapa-onnx/resolve/93a1163fd98e62d2c705f74985234f137692d947/ecapa.onnx",
+     "size": 85382304,
+     "sha256": "734c4e426b01d8a96df26d2cb37e0d4c2a7fb404c3f197b56c4002cf13d95ba1"
+    },
+    {
+     "path": "ecapa/lang-id-voxlingua107-ecapa-onnx/fbank.npz",
+     "asset": true
+    },
+    {
+     "path": "ecapa/lang-id-voxlingua107-ecapa-onnx/labels.json",
+     "asset": true
+    }
+   ]
+  },
+  {
+   "id": "nemotron-onnx",
+   "label": "Nemotron 3.5 ASR streaming（日英 ASR、ONNX int4）",
+   "use": "nemotron を選んだとき",
+   "license": "NVIDIA Open Model License（変換版の表記。本家は OpenMDW-1.1）",
+   "license_url": "https://huggingface.co/onnx-community/nemotron-3.5-asr-streaming-0.6b-onnx-int4",
+   "optional": true,
+   "files": [
+    {
+     "path": "nemotron/nemotron-3.5-asr-streaming-0.6b-onnx-int4/encoder.onnx",
+     "url": "https://huggingface.co/onnx-community/nemotron-3.5-asr-streaming-0.6b-onnx-int4/resolve/8364d9e2dd9da23789b480bdbba9e423717e42ee/encoder.onnx",
+     "size": 2677548,
+     "sha256": "0b05217594ec0bda442e43a90a298ac2471a3bdcea9b169de34214e61a730e17"
+    },
+    {
+     "path": "nemotron/nemotron-3.5-asr-streaming-0.6b-onnx-int4/encoder.onnx.data",
+     "url": "https://huggingface.co/onnx-community/nemotron-3.5-asr-streaming-0.6b-onnx-int4/resolve/8364d9e2dd9da23789b480bdbba9e423717e42ee/encoder.onnx.data",
+     "size": 690089984,
+     "sha256": "2f27295855aeb99ab1f8cd2254418d9ad7a087ea8dbe85f5596b4d887ea7d630"
+    },
+    {
+     "path": "nemotron/nemotron-3.5-asr-streaming-0.6b-onnx-int4/decoder.onnx",
+     "url": "https://huggingface.co/onnx-community/nemotron-3.5-asr-streaming-0.6b-onnx-int4/resolve/8364d9e2dd9da23789b480bdbba9e423717e42ee/decoder.onnx",
+     "size": 4696,
+     "sha256": "6a9f608dcbab71ebd81ffa4c198e82a5b6bb10f1c1830a94c752c5f543454df3"
+    },
+    {
+     "path": "nemotron/nemotron-3.5-asr-streaming-0.6b-onnx-int4/decoder.onnx.data",
+     "url": "https://huggingface.co/onnx-community/nemotron-3.5-asr-streaming-0.6b-onnx-int4/resolve/8364d9e2dd9da23789b480bdbba9e423717e42ee/decoder.onnx.data",
+     "size": 59785216,
+     "sha256": "e5fd55cbeeb268f9d383e2ee72735b9fbbb13aea4bc7cd38cb73b8e16f1366c7"
+    },
+    {
+     "path": "nemotron/nemotron-3.5-asr-streaming-0.6b-onnx-int4/joint.onnx",
+     "url": "https://huggingface.co/onnx-community/nemotron-3.5-asr-streaming-0.6b-onnx-int4/resolve/8364d9e2dd9da23789b480bdbba9e423717e42ee/joint.onnx",
+     "size": 2136,
+     "sha256": "e2c7d2fa40a243bf82eaca36c15698c52129de9361d2875d7f223f67fcd9482d"
+    },
+    {
+     "path": "nemotron/nemotron-3.5-asr-streaming-0.6b-onnx-int4/joint.onnx.data",
+     "url": "https://huggingface.co/onnx-community/nemotron-3.5-asr-streaming-0.6b-onnx-int4/resolve/8364d9e2dd9da23789b480bdbba9e423717e42ee/joint.onnx.data",
+     "size": 37830656,
+     "sha256": "2e0fb1c060f3777a1a76e78d5589dd54f01505a06dffbd2588e315508b402c12"
+    },
+    {
+     "path": "nemotron/nemotron-3.5-asr-streaming-0.6b-onnx-int4/genai_config.json",
+     "url": "https://huggingface.co/onnx-community/nemotron-3.5-asr-streaming-0.6b-onnx-int4/resolve/8364d9e2dd9da23789b480bdbba9e423717e42ee/genai_config.json",
+     "size": 1892,
+     "sha256": "39568fbeebbe848696a1e2a01c7f33df000f72c29f2285509fd12442bda9571e"
+    },
+    {
+     "path": "nemotron/nemotron-3.5-asr-streaming-0.6b-onnx-int4/features.npz",
+     "asset": true
+    },
+    {
+     "path": "nemotron/nemotron-3.5-asr-streaming-0.6b-onnx-int4/prompts.json",
+     "asset": true
+    },
+    {
+     "path": "nemotron/nemotron-3.5-asr-streaming-0.6b-onnx-int4/tokenizer.hf.json",
+     "asset": true
+    }
+   ]
+  },
+  {
+   "id": "hy-mt2",
+   "label": "Hy-MT2-1.8B Q4_K_M（翻訳、llama-server）",
+   "use": "翻訳",
+   "license": "Apache-2.0",
+   "license_url": "https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF",
+   "files": [
+    {
+     "path": "hy-mt2/Hy-MT2-1.8B-GGUF/Hy-MT2-1.8B-Q4_K_M.gguf",
+     "url": "https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF/resolve/6c541cd9ceb0f6ae60efb2c29fb597a498203db1/Hy-MT2-1.8B-Q4_K_M.gguf",
+     "size": 1133080448,
+     "sha256": "dc5f44fcf1fa496ee7ad725982c0c8c553a4de00259b53af84c4b89fb0c06699"
+    },
+    {
+     "path": "hy-mt2/Hy-MT2-1.8B-GGUF/LICENSE.txt",
+     "url": "https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF/resolve/6c541cd9ceb0f6ae60efb2c29fb597a498203db1/LICENSE.txt",
+     "size": 11639,
+     "sha256": "a1d52d448f81c584a47c583e19dfab2d3851c7c84431b07baee093c1113ed114"
+    }
+   ]
+  }
+ ]
+}

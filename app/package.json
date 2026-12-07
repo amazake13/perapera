@@ -1,0 +1,46 @@
+{
+  "name": "jaen-live-app",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "perapera の Electron 版（ステップ10）。コアは Python のサイドカー（jaen-live-server）",
+  "main": "dist/main.js",
+  "type": "commonjs",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "npm run build && electron .",
+    "e2e": "npm run build && node scripts/e2e.mjs",
+    "flicker": "esbuild scripts/flicker.ts --bundle --platform=node --log-level=warning | node -",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "shot": "npm run build && node scripts/shot.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/ibm-plex-sans-jp": "5.3.2",
+    "@types/node": "^24.0.0",
+    "electron": "^45.6.1",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.0",
+    "vitest": "^5.0.5"
+  },
+  "build": {
+    "appId": "dev.perapera.app",
+    "productName": "perapera",
+    "files": [
+      "dist/**",
+      "package.json"
+    ],
+    "mac": {
+      "hardenedRuntime": true,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "話している音声を字幕と翻訳にするためにマイクを使います。",
+        "NSAudioCaptureUsageDescription": "パソコンで再生中の音声（会議や動画）を字幕と翻訳にするために、システム音声を録音します。"
+      }
+    },
+    "win": {
+      "target": "nsis"
+    }
+  }
+}

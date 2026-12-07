@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src ws://127.0.0.1:*; media-src 'self' blob:"
+    />
+    <title>perapera</title>
+    <link rel="stylesheet" href="fonts.css" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="titlebar">
+      <div class="controls">
+        <button id="start" class="record" disabled>
+          <span class="record-mark" aria-hidden="true"><i id="level"></i></span>
+          <span id="start-label">開始</span>
+        </button>
+        <label class="source" title="聞き取る音">
+          <select id="input" aria-label="聞き取る音"></select>
+          <svg class="chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" /></svg>
+        </label>
+        <input type="file" id="wav" accept=".wav,audio/*" hidden />
+      </div>
+
+      <div class="tools">
+        <button id="status" class="status" popovertarget="status-panel" aria-label="状態">
+          <i class="status-dot"></i><span id="status-text">起動しています</span>
+        </button>
+        <div class="tool-group" role="group" aria-label="文字の大きさ">
+          <button id="text-smaller" class="icon" title="文字を小さく" aria-label="文字を小さく"><span class="glyph-a small">A</span></button>
+          <button id="text-larger" class="icon" title="文字を大きく" aria-label="文字を大きく"><span class="glyph-a">A</span></button>
+        </div>
+        <button id="swap" class="icon" title="左右の言語を入れ替える" aria-label="左右の言語を入れ替える">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7h12m0 0-3-3m3 3-3 3M16 13H4m0 0 3-3m-3 3 3 3" /></svg>
+        </button>
+        <button id="overlay" class="icon" title="字幕ウィンドウ（ほかのアプリの上に出す）" aria-label="字幕ウィンドウ" aria-pressed="false">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="2" /><path d="M5.5 12.5h9" /></svg>
+        </button>
+        <button id="menu-open" class="icon" popovertarget="menu" title="メニュー" aria-label="メニュー">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4.5" cy="10" r="1.3" /><circle cx="10" cy="10" r="1.3" /><circle cx="15.5" cy="10" r="1.3" /></svg>
+        </button>
+      </div>
+    </header>
+
+    <div id="menu" class="popover menu" popover>
+      <button id="glossary-open">用語集</button>
+      <button id="models-open">モデル</button>
+      <button id="settings-open">設定</button>
+      <hr />
+      <button id="clear">会話を消す</button>
+      <button id="log-open">ログ</button>
+    </div>
+
+    <div id="status-panel" class="popover status-panel" popover>
+      <dl>
+        <dt>聞き取り</dt><dd id="status-sidecar">–</dd>
+        <dt>翻訳</dt><dd id="status-llama">–</dd>
+        <dt>モデル</dt><dd id="status-model">–</dd>
+        <dt>メモリ（翻訳を除く）</dt><dd id="status-memory">–</dd>
+        <dt>話し終わりから文字まで</dt><dd id="lat-settle">–</dd>
+        <dt>話し終わりから訳まで</dt><dd id="lat-mt">–</dd>
+      </dl>
+      <p class="hint">直近10文の中央値</p>
+    </div>
+
+    <div id="banner" class="banner" role="alert" hidden>
+      <span id="banner-text"></span>
+      <button id="banner-log" class="link">ログを見る</button>
+      <button id="banner-close" class="icon" aria-label="閉じる">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 6 8 8m0-8-8 8" /></svg>
+      </button>
+    </div>
+
+    <main id="conversation">
+      <div class="lanes-head" aria-hidden="true">
+        <div class="lane-head ja" lang="ja">日本語</div>
+        <div class="lane-head en" lang="en">English</div>
+      </div>
+      <div id="turns" aria-live="polite"></div>
+    </main>
+
+    <dialog id="settings">
+      <form method="dialog">
+        <h2>設定</h2>
+        <section>
+          <h3>聞き取りの組み合わせ</h3>
+          <div id="presets" class="choices"></div>
+          <p id="combo-error" class="combo-error"></p>
+        </section>
+        <section>
+          <h3>表示</h3>
+          <div class="fields">
+            <label>話している途中の文字<select id="opt-pending">
+              <option value="stable">落ち着いた部分だけ出す</option>
+              <option value="all">すべて出す（よく書き換わる）</option>
+              <option value="none">出さない（文が終わってから出す）</option>
+            </select></label>
+            <label>字幕ウィンドウの背景の濃さ<input type="range" id="opt-opacity" min="0" max="1" step="0.05" /></label>
+            <label>字幕ウィンドウの文字の大きさ<input type="number" id="opt-font" min="12" max="72" step="2" /></label>
+          </div>
+        </section>
+        <section>
+          <h3>翻訳</h3>
+          <div class="fields">
+            <label class="toggle">相手の言語に訳す<input type="checkbox" id="opt-translate" role="switch" /></label>
+          </div>
+        </section>
+        <details>
+          <summary>詳しい設定</summary>
+          <p class="note">変えた項目は、モデルを読み直してから効きます（数秒〜1分）。</p>
+          <div id="fields" class="fields"></div>
+          <div class="fields">
+            <label>サイドカーの引数<input type="text" id="opt-args" placeholder="--config configs/win-onnx.yaml" /></label>
+          </div>
+        </details>
+        <menu>
+          <button value="cancel">閉じる</button>
+          <button id="settings-apply" value="apply" class="primary">適用</button>
+        </menu>
+      </form>
+    </dialog>
+
+    <dialog id="glossary">
+      <form method="dialog">
+        <h2>用語集</h2>
+        <p class="note">人名や固有名詞を正しく書き取り、決まった訳語で訳すための一覧です。読みは、日本語の聞き取りが書きそうなかなを「,」で区切って書きます（省略できます）。</p>
+        <table>
+          <thead><tr><th>日本語</th><th>読み</th><th>English</th><th><span class="visually-hidden">削除</span></th></tr></thead>
+          <tbody id="terms"></tbody>
+        </table>
+        <menu>
+          <button type="button" id="term-add">行を足す</button>
+          <span class="spacer"></span>
+          <button value="cancel">閉じる</button>
+          <button id="glossary-save" value="save" class="primary">保存して使う</button>
+        </menu>
+      </form>
+    </dialog>
+
+    <dialog id="models">
+      <form method="dialog">
+        <h2>モデル</h2>
+        <p class="note">モデルはアプリに入っていません。ここでダウンロードするか、フォルダから取り込みます。</p>
+        <p class="models-dir">置き場所 <code id="models-dir"></code> <button type="button" id="models-dir-change" class="link">変える</button></p>
+        <div id="model-list"></div>
+        <menu>
+          <button type="button" id="services-restart">読み込み直す</button>
+          <span class="spacer"></span>
+          <button value="cancel">閉じる</button>
+        </menu>
+      </form>
+    </dialog>
+
+    <dialog id="log">
+      <form method="dialog">
+        <h2>ログ</h2>
+        <pre id="log-text"></pre>
+        <menu><button value="cancel">閉じる</button></menu>
+      </form>
+    </dialog>
+
+    <script src="renderer.js"></script>
+  </body>
+</html>

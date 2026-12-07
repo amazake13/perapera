@@ -1,0 +1,95 @@
+# Windows（CPU）で onnx 実装を確かめる（ステップ9）。
+# - ユニットテスト（torch / NeMo なし。torch を使うテストは飛ぶ）
+# - 短い WAV（tests/assets/en_short.wav）を Parakeet INT8 の ONNX で実時間で流し、確定テキストの WER を見る
+# - アプリ（app/）の単体テストと、同じ WAV を Electron のアプリに流す通しのテスト（ターミナル版と同じ確定になるか）
+#   （Mac M1 では WER 15.91。Javanese を Japanese と聞く誤りが3回。x86 と ARM で INT8 の丸めが違うので上限に余裕を持たせる）
+# モデル（istupakov/parakeet-tdt-0.6b-v2-onnx の INT8 と Silero VAD）はキャッシュする。
+name: windows
+on:
+  push:
+    paths-ignore: ["docs/**", "**.md"]   # 報告書だけの変更では回さない
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  onnx:
+    runs-on: windows-latest
+    env:
+      JAEN_LIVE_MODELS: ${{ github.workspace }}/models
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Install
+        run: uv sync --locked --extra onnx --extra eval --extra server
+      - name: Runner info
+        # 同じコードとモデルでも、ランナーの CPU が違うと確定テキストが1語変わることがあった（docs/step9_report.md）
+        run: |
+          (Get-CimInstance Win32_Processor).Name
+          uv run --no-sync python -c "import onnxruntime, platform; print('onnxruntime', onnxruntime.__version__, platform.platform())"
+      - name: Unit tests
+        run: uv run --no-sync python -m pytest -q tests
+      - name: Cache models
+        id: models
+        uses: actions/cache@v4
+        with:
+          path: models
+          key: models-parakeet-onnx-0bbb45a-silero-6.3
+      - name: Download models
+        if: steps.models.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          uvx --from "huggingface_hub[cli]" hf download istupakov/parakeet-tdt-0.6b-v2-onnx \
+            --revision 0bbb45a3365852604aef28b538a8f066f4ccaa85 \
+            encoder-model.int8.onnx decoder_joint-model.onnx \
+            --local-dir models/parakeet/parakeet-tdt-0.6b-v2-onnx
+          mkdir -p models/silero-vad wheels
+          python -m pip download --no-deps silero-vad==6.3 -d wheels
+          python -c "import zipfile,glob; z=zipfile.ZipFile(glob.glob('wheels/silero_vad-6.3-*.whl')[0]); open('models/silero-vad/silero_vad.onnx','wb').write(z.read('silero_vad/data/silero_vad.onnx'))"
+      - name: Add assets
+        shell: bash
+        run: cp assets/models/parakeet/parakeet-tdt-0.6b-v2-onnx/* models/parakeet/parakeet-tdt-0.6b-v2-onnx/
+      - name: Simulate a short WAV
+        shell: bash
+        run: |
+          uv run --no-sync jaen-live --runtime onnx --lid none --lang en --quantization int8 --plain \
+            --input tests/assets/en_short.wav --settled-out settled.jsonl --metrics metrics.jsonl
+          uv run --no-sync python tools/check_short_wav.py settled.jsonl tests/assets/en_short.json --max-wer 25
+      - name: Sidecar (WebSocket) with the same WAV
+        shell: bash
+        run: |
+          # Electron のサイドカーと同じ経路（WebSocket に Int16 を実時間で送る）。終わると標準入力を閉じて止める
+          uv run --no-sync python tools/ws_client.py --input tests/assets/en_short.wav --settled-out ws.jsonl \
+            -- --runtime onnx --lid none --lang en --quantization int8
+          uv run --no-sync python tools/check_short_wav.py ws.jsonl tests/assets/en_short.json --max-wer 25
+          python -c "import json; a=[json.loads(l)['text'] for l in open('settled.jsonl', encoding='utf-8')]; b=[json.loads(l)['text'] for l in open('ws.jsonl', encoding='utf-8')]; print('sidecar == terminal:', a == b); assert a == b"
+      - name: App unit tests
+        working-directory: app
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+      - name: App with the same WAV
+        working-directory: app
+        shell: bash
+        env:
+          JAEN_LIVE_SHOT_SETTINGS: '{"translate":false}'   # 翻訳（llama-server と Hy-MT2）はこのジョブでは入れない
+        run: |
+          npm run e2e -- ../tests/assets/en_short.wav ../app.jsonl --lid none --lang en --quantization int8
+          cd ..
+          uv run --no-sync python tools/check_short_wav.py app.jsonl tests/assets/en_short.json --max-wer 25
+          python -c "import json; a=[json.loads(l)['text'] for l in open('settled.jsonl', encoding='utf-8')]; b=[json.loads(l)['text'] for l in open('app.jsonl', encoding='utf-8')]; print('app == terminal:', a == b); assert a == b"
+      - name: App screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-windows
+          path: app*.png
+          if-no-files-found: ignore

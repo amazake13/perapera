@@ -26,7 +26,7 @@ uv run jaen-live --asr-ja nemotron --nemotron-mode native --pending nemotron_nat
 
 - 翻訳には llama.cpp の `llama-server` が要る（Mac は `brew install llama.cpp`）。起動済みのサーバーを使うときは `--mt-url http://127.0.0.1:8091`。
 - `--mt-engine onnx` は CAT-Translate（cyberagent、MIT）の INT4 をサイドカーの中で動かす。モデルは `models/cat-translate/` に置き、
-  `--set mt.onnx.model=CAT-Translate-0.8b-onnx-int4` で選ぶ（0.8b / 1.4b / 3.3b。比べた結果は `docs/step11_report.md`）。
+  `--set mt.onnx.model=CAT-Translate-3.3b-onnx-int4` で選ぶ（0.8b（既定）/ 1.4b / 3.3b。比べた結果は `docs/step11_report.md`）。
 - 語彙：`--glossary glossary/xxx.yaml`（形式は `docs/step4_report.md`）。既定の使い方は boost（NeMo の phrase boosting と同じ計算を numpy で写したもの。`src/jaen_live/asr/boosting.py`）。
 - 設定の一覧と既定値：`configs/default.yaml`。`--config FILE` か `--set KEY=VALUE` で上書きする。
 - 計測ログ：`--metrics out.jsonl`（終わりに中央値と p95 を出す）。

@@ -23,7 +23,7 @@ export const FIELDS: Field[] = [
   { key: 'vad.threshold', label: 'VAD のしきい値', step: 0.05 },
   { key: 'glossary.asr', label: '用語集の使い方（ASR）', options: ['none', 'boost', 'post', 'boost+post'] },
   { key: 'mt.engine', label: '翻訳の動かし方', options: ['llama-server', 'onnx'] },
-  { key: 'mt.onnx.model', label: '翻訳（onnx）のモデル', options: ['CAT-Translate-3.3b-onnx-int4', 'CAT-Translate-1.4b-onnx-int4', 'CAT-Translate-0.8b-onnx-int4'] },
+  { key: 'mt.onnx.model', label: '翻訳（onnx）のモデル', options: ['CAT-Translate-0.8b-onnx-int4', 'CAT-Translate-1.4b-onnx-int4', 'CAT-Translate-3.3b-onnx-int4'] },
   { key: 'mt.context_sentences', label: '翻訳の文脈（文数。llama-server のとき）', step: 1 },
 ]
 

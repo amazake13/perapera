@@ -5,15 +5,18 @@
 ## 結論（2026-12-08 時点）
 - 翻訳の動かし方を2つから選べるようにした：`mt.engine: llama-server`（これまでの Hy-MT2、GGUF）と `mt.engine: onnx`
   （CAT-Translate の ONNX INT4 を onnxruntime-genai でサイドカーの中で動かす。llama-server が要らない）。既定は llama-server のまま。
-- 0.8b・1.4b は書き出し・確認・Mac と Windows の計測まで済んだ。3.3b は CI で書き出し直し中（下の「3.3b」）。
-- FLEURS の chrF では 0.8b・1.4b とも Hy-MT2 とほぼ同じ。Mac では 0.8b が Hy-MT2（Metal）より速い。
+- 3つとも書き出し・元のモデルとの突き合わせ・Mac での計測まで済んだ（Windows は 0.8b・1.4b）。
+- FLEURS の chrF：日→英は3つとも Hy-MT2 とほぼ同じ。英→日は 3.3b がいちばん良い（41.94。Hy-MT2 は 39.19）。
+- 速さ（Mac M1、CPU）：0.8b は Hy-MT2（Metal）より速い。**3.3b は文字起こしと一緒だと間に合わない**
+  （話し終わり→訳の中央値 3.45〜3.58 秒、p95 6.2〜6.8 秒。文字起こしの確定も遅れる）。onnxruntime-genai の Mac 版は CPU だけ。
+- CAT の既定は 0.8b にした（Mac でも Windows の CPU でも間に合う）。3.3b は設定で選べる。翻訳の既定は Hy-MT2 のまま。
 
 ## モデルとライセンス
 | モデル | 元 | ライセンス | INT4 の大きさ |
 |---|---|---|---|
 | CAT-Translate-0.8b | cyberagent/CAT-Translate-0.8b @ b555f93e | MIT | 1.07 GB |
 | CAT-Translate-1.4b | cyberagent/CAT-Translate-1.4b @ 25412094 | MIT | 1.73 GB |
-| CAT-Translate-3.3b | cyberagent/CAT-Translate-3.3b @ 47e38233 | MIT | 3.47 GB（前の書き出しの artifact） |
+| CAT-Translate-3.3b | cyberagent/CAT-Translate-3.3b @ 47e38233 | MIT | 3.47 GB |
 
 - 実行に足したもの：onnxruntime-genai 0.20.0（MIT。onnxruntime>=1.32.0 が要る。Mac arm64・Windows amd64・Linux の wheel あり）。
   トークン化は tokenizers（Apache-2.0。もとから依存にある）。どちらも uv.lock で固定。
@@ -26,7 +29,7 @@
 - 依存は `tools/export/cat-requirements.txt`（ハッシュ付き。torch 2.15.0+cpu、transformers 5.26.0、onnxruntime 1.32.0、onnxruntime-genai 0.20.0）。
 - できたものは下書き（draft）のリリースに置く。1.9 GB を超えるファイルは `.partNN` に分ける。SHA256SUMS 付き。
 - 0.8b を2回書き出したら、全ファイルの sha256 が同じだった（再現できる）。
-- 書き出しのピークのメモリ（`/usr/bin/time -v`）：0.8b 11.8 GB、1.4b 15.2 GB、3.3b 15.5 GB（スワップ込み）。時間は 2 / 3.7 / 16 分。
+- 書き出しのピークのメモリ（`/usr/bin/time -v`）：0.8b 11.8 GB、1.4b 15.2 GB、3.3b 15.2 GB（実メモリを 13 GB に抑え、残りはスワップ）。時間は 2 / 3.7 / 20 分。
 
 ## 元のモデル（transformers）との突き合わせ（`tools/check_cat_onnx.py`、会話の 12 文、貪欲）
 | | プロンプトのトークン一致 | 訳文が完全一致 | 文字の類似度の平均 |
@@ -34,6 +37,7 @@
 | 0.8b fp32 で書き出したグラフ（グラフの確認） | 12/12 | **12/12** | 1.0 |
 | 0.8b INT4 | 12/12 | 5/12 | 0.81 |
 | 1.4b INT4 | 12/12 | 3/12 | 0.88 |
+| 3.3b INT4（基準の transformers は bfloat16） | 12/12 | 7/12 | 0.91 |
 
 - fp32 で全部一致するので、グラフとチャットの形・トークン化は正しい。INT4 の違いは量子化による言い回しの違い（見た範囲では、意味が変わったものはなかった）。
 
@@ -43,7 +47,7 @@
 | Hy-MT2 1.8B Q4_K_M（llama-server、Metal） | 54.27 | 39.19 | 0.893 / 1.198 |
 | CAT 0.8b INT4（CPU） | 53.58 | 39.81 | 0.631 / 0.432 |
 | CAT 1.4b INT4（CPU） | 53.71 | 38.29（はみ出し1件） | 0.753 / 0.674 |
-| CAT 3.3b INT4（CPU） | 未 | 未 | 未 |
+| CAT 3.3b INT4（CPU） | 53.78 | **41.94** | 2.194 / 1.768 |
 
 - 会話の 12 文（`tools/bench_cat_onnx.py`、最初の1文は温め）：
 
@@ -51,6 +55,7 @@
 |---|---|---|---|---|
 | Mac M1、0.8b | 1.2 秒 | 0.28 / 0.70 | 0.10 秒 | 57 tok/s |
 | Mac M1、1.4b | 13.0 秒（外付けからの初回） | 0.41 / 0.71 | 0.14 秒 | 39 tok/s |
+| Mac M1、3.3b | 10.0 秒 | 0.84 / 1.44 | 0.28 秒 | 17 tok/s |
 | Windows（CI、AMD EPYC 7763）、0.8b | 1.5 秒 | 0.60 / 0.84 | 0.31 秒 | 36 tok/s |
 | Windows（CI、同）、1.4b | 2.2 秒 | 1.07 / 1.63 | 0.53 秒 | 21 tok/s |
 
@@ -60,15 +65,19 @@
 | Hy-MT2（llama-server、Metal） | 1.422 / 1.853 | 15 | 0.913 / 1.683 | 2.369 / 3.215 | サイドカー 5.12 GB ＋ llama-server 0.44 GB（RSS。Metal の分は入らない） |
 | CAT 0.8b（サイドカーの中、CPU） | 1.369 / 1.669 | 33 | 0.654 / 0.991 | 2.034 / 2.618 | サイドカー 6.01 GB |
 | CAT 1.4b（同） | 1.314 / 1.751 | 36 | 0.885 / 1.332 | 2.215 / 3.303 | サイドカー 6.56 GB |
+| CAT 3.3b（同） | 1.556 / 3.679 | 93 | 1.938 / 3.139 | 3.583 / 6.770 | サイドカー 8.30 GB |
+| CAT 3.3b、文字起こしと翻訳を 4 スレッドずつ | 1.414 / 3.320 | 79 | 1.975 / 2.933 | 3.452 / 6.180 | サイドカー 8.30 GB |
 
-- どれも 26 文すべて訳が出た。常駐の合計は 10 GB より下。
+- どれも 26 文すべて訳が出た。常駐の合計は 10 GB より下（3.3b の 8.3 GB が最大）。
+- スレッドは何も指定しないと、文字起こしと翻訳がそれぞれ全コアを使う。M1（高性能4・高効率4）で 4 ずつに分けても少ししか変わらなかった。
+  3.3b は1トークンが重く（会話の文で 17 tok/s、FLEURS の長い文で 12〜14 tok/s）、CPU だけでは足りない。
 - CAT は ASR と同じプロセスで CPU を取り合うので、捨てた pending（話している途中の表示の更新）が倍ほどになった。確定の遅れは変わらない。
 - Windows（CI）で `tests/assets/en_short.wav` を Parakeet INT8 と一緒に流すと、0.8b で訳す時間の中央値 1.41 秒、1.4b で 2.24 秒（訳は2文）。WER は 15.91 で Mac と同じ。
 
 ## 使い方
 ```sh
-uv run jaen-live --mic --lid ecapa --translate --mt-engine onnx                                  # 既定は 3.3b
-uv run jaen-live --mic --lid ecapa --translate --mt-engine onnx --set mt.onnx.model=CAT-Translate-0.8b-onnx-int4
+uv run jaen-live --mic --lid ecapa --translate --mt-engine onnx                                  # 既定は 0.8b
+uv run jaen-live --mic --lid ecapa --translate --mt-engine onnx --set mt.onnx.model=CAT-Translate-3.3b-onnx-int4
 ```
 - `mt.onnx.model` がフォルダの名前だけなら `models_dir/cat-translate/` の下を見る。パスも書ける。
 - アプリ：設定の「翻訳の動かし方」を onnx にし、「翻訳（onnx）のモデル」を選ぶ。変えるとサイドカーを起動し直す（llama-server は起動しない）。
@@ -76,10 +85,14 @@ uv run jaen-live --mic --lid ecapa --translate --mt-engine onnx --set mt.onnx.mo
   用語集と前の文脈は CAT には渡さない（公式の書き方がないため）。
 
 ## 3.3b
-- 前の書き出し（artifact）は 3.47 GB で、transformers 版の訳では3つの中でいちばん良かった（1.4b は日→英で日本語をそのまま返したものが1件）。
-- その artifact は元の tokenizer に戻す前のもの。手元に落とすのも遅い（artifact は 0.3〜0.45 MB/s）。直した書き出しをやり直したら、
-  ランナーが応答しなくなって落ちた（「The hosted runner lost communication with the server」）。書き出しの処理だけ
-  `systemd-run --scope -p MemoryMax=13G` で実メモリを抑え、超えたぶんをスワップに出すようにしてやり直している。
+- 直した書き出し（元の tokenizer に戻す）をやり直したら、ランナーが応答しなくなって落ちた（「The hosted runner lost
+  communication with the server」）。書き出しの処理だけ `systemd-run --scope -p MemoryMax=13G` で実メモリを抑え、
+  超えたぶんをスワップに出すようにしたら通った（20 分）。
+- 訳は3つの中でいちばん自然（会話の 12 文、FLEURS の英→日）。ただし M1 の CPU では文字起こしと一緒に動かすと遅れる（上の表）。
+- Mac の GPU は使えない：onnxruntime-genai 0.20 の Mac 版のライブラリには CoreML の名前がなく（cuda・webgpu・openvino・NvTensorRtRtx・dml の文字列だけ）、
+  onnxruntime 1.32 の Mac 版で使える実行先は CoreML・Azure・CPU（WebGPU はない）。
+- 速くするなら：Linux + NVIDIA（`-e cuda` で書き出す。未確認）か、速い CPU。Mac で GPU を使うなら GGUF にして llama-server（Metal）で動かす道があるが、
+  ユーザーの「Onnxだけでよい」に沿って試していない。
 
 ## 行き止まりとはまりどころ
 - **トークン化が3通り**：同じ tokenizer.json でも、transformers 5.26 の AutoTokenizer（LlamaTokenizer）は1文字ずつ（76 トークン）、
@@ -95,12 +108,11 @@ uv run jaen-live --mic --lid ecapa --translate --mt-engine onnx --set mt.onnx.mo
 - **3.3b の書き出しでランナーが落ちた**（上）。
 
 ## Hugging Face
-- `amazake13/CAT-Translate-0.8b-onnx-int4`・`amazake13/CAT-Translate-1.4b-onnx-int4` を作り、重み・元の tokenizer・LICENSE・カードを置いた（**非公開**）。
+- `amazake13/CAT-Translate-0.8b-onnx-int4`・`-1.4b-onnx-int4`・`-3.3b-onnx-int4` を作り、重み・元の tokenizer・LICENSE・カードを置いた（**非公開**）。
   カードの使い方のコードは手元の 0.8b でそのまま動くことを確かめた。
 - 公開に切り替えるのは、ユーザーの確認を待っている。
 
 ## まだのこと
-- 3.3b：書き出し → 突き合わせ → Mac の FLEURS・ストリーミング（メモリ 10 GB の確認）→ HF。
 - アプリのモデルの一覧（`assets/models/manifest.json`）に CAT を足す（HF の公開のあと。URL は revision で固定する）。
-- 既定をどうするか（Mac は 3.3b の結果を見て決める。Windows の CPU は 0.8b か 1.4b）。
+- 翻訳の既定を CAT 0.8b にするか（特に Windows：llama-server を入れなくてよくなる）。ユーザーに確認する。
 - 下書きのリリースを消す（HF に置いたあと）。

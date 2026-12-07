@@ -66,7 +66,8 @@ class TerminalView:
             self._lines.append(line)
             self._lines = self._lines[-self.keep :]
         else:
-            self.console.print(line)
+            # 折り返さない（rich は空白のない日本語の長い訳文を丸ごと次の行に送り、「→ 」だけの行が残る）
+            self.console.print(line, soft_wrap=True)
 
     def _render(self) -> None:
         if not self._live:

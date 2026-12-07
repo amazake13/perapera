@@ -1,0 +1,83 @@
+# Windows（CPU）で CAT-Translate の ONNX を動かす（ステップ11）。モデルは export-cat.yml が作った下書きのリリースから
+# 取る（HF を使わない。下書きは公開されないので、読むのにリポジトリへの書き込みの権限が要る）。
+# - 会話の 12 文を訳す時間（tools/bench_cat_onnx.py）
+# - 短い英語の WAV（tests/assets/en_short.wav）を Parakeet INT8 で実時間に流し、同じプロセスで英→日に訳す
+name: windows-cat
+
+on:
+  workflow_dispatch:
+    inputs:
+      tags:
+        description: '下書きのリリースのタグ（JSON の一覧）'
+        default: '["cat-onnx-0.8b-47875752855", "cat-onnx-1.4b-47875752855"]'
+
+permissions:
+  contents: write  # 下書きのリリースを読む
+
+jobs:
+  cat:
+    runs-on: windows-latest
+    env:
+      JAEN_LIVE_MODELS: ${{ github.workspace }}/models
+      PYTHONUTF8: "1"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked --extra onnx --extra eval --extra server
+      - name: Runner info
+        run: |
+          (Get-CimInstance Win32_Processor).Name
+          (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB
+          uv run --no-sync python -c "import onnxruntime, onnxruntime_genai, platform; print(onnxruntime.__version__, onnxruntime_genai.__version__, platform.platform())"
+      - name: Download from the draft releases
+        shell: bash
+        run: |
+          for tag in $(echo '${{ inputs.tags }}' | python -c "import json,sys; print(' '.join(json.load(sys.stdin)))"); do
+            size=$(echo $tag | cut -d- -f3)
+            dir=models/cat-translate/CAT-Translate-$size-onnx-int4
+            mkdir -p $dir
+            gh release download $tag -R ${{ github.repository }} -D $dir
+            if ls $dir/model.onnx.data.part* >/dev/null 2>&1; then cat $dir/model.onnx.data.part* > $dir/model.onnx.data && rm $dir/model.onnx.data.part*; fi
+            (cd $dir && sha256sum -c SHA256SUMS)
+            echo "$dir" >> cat-dirs.txt
+          done
+      - name: Translate 12 sentences
+        shell: bash
+        run: uv run --no-sync python tools/bench_cat_onnx.py $(cat cat-dirs.txt) --out bench-windows.json
+      - name: Download ASR models
+        shell: bash
+        run: |
+          uvx --from "huggingface_hub[cli]" hf download istupakov/parakeet-tdt-0.6b-v2-onnx \
+            --revision 0bbb45a3365852604aef28b538a8f066f4ccaa85 \
+            encoder-model.int8.onnx decoder_joint-model.onnx \
+            --local-dir models/parakeet/parakeet-tdt-0.6b-v2-onnx
+          cp assets/models/parakeet/parakeet-tdt-0.6b-v2-onnx/* models/parakeet/parakeet-tdt-0.6b-v2-onnx/
+          mkdir -p models/silero-vad wheels
+          python -m pip download --no-deps silero-vad==6.3 -d wheels
+          python -c "import zipfile,glob; z=zipfile.ZipFile(glob.glob('wheels/silero_vad-6.3-*.whl')[0]); open('models/silero-vad/silero_vad.onnx','wb').write(z.read('silero_vad/data/silero_vad.onnx'))"
+      - name: ASR and translation with the same WAV
+        shell: bash
+        run: |
+          for dir in $(cat cat-dirs.txt); do
+            name=$(basename $dir)
+            uv run --no-sync jaen-live --runtime onnx --lid none --lang en --quantization int8 --plain \
+              --translate --mt-engine onnx --set mt.onnx.model=$name \
+              --input tests/assets/en_short.wav --settled-out settled-$name.jsonl --metrics metrics-$name.jsonl > log-$name.txt 2>&1
+            cat log-$name.txt
+            uv run --no-sync python tools/check_short_wav.py settled-$name.jsonl tests/assets/en_short.json --max-wer 25
+            grep '^{"count"' log-$name.txt | tail -1 | python -c "import json,sys; d=json.load(sys.stdin); t=d['translation']; print('$name', 'settle', d['settle_latency'], 'translation', t['translation_latency'], 'speech->translation', t['speech_to_translation'], 'peak GB', d['peak_memory_gb'])"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-cat
+          path: |
+            bench-windows.json
+            metrics-*.jsonl
+            settled-*.jsonl
+            log-*.txt
+          if-no-files-found: ignore

@@ -48,7 +48,8 @@ jobs:
         run: |
           $exe = Get-ChildItem app/release/*.exe | Select-Object -First 1
           Start-Process -FilePath $exe.FullName -ArgumentList '/S' -Wait
-          # 入る場所は electron-builder が決める（ユーザーごと：LOCALAPPDATA\Programs の下）
+          # 入る場所は LOCALAPPDATA\Programs\jaen-live-app（ワンクリック・ユーザーごとのときは npm の name を使う。
+          # app-builder-lib の getWindowsInstallationDirName。name は開発中の設定フォルダの名前なので変えない）
           $app = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Depth 2 -Filter perapera.exe | Select-Object -First 1
           if (-not $app) { throw "perapera.exe not found under $env:LOCALAPPDATA\Programs" }
           $app.FullName

@@ -396,6 +396,17 @@ td button.remove { width: 32px; padding: 0; border: 0; color: var(--soft); }
 #log-text { max-height: 62vh; margin: 0; overflow: auto; color: var(--soft); font: 12px/1.6 var(--font); white-space: pre-wrap; }
 
 .models-dir { margin: 0 0 12px; color: var(--soft); font-size: 13px; }
+.models-required {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--ground);
+}
+.models-required p { flex: 1; margin: 0; font-size: 13.5px; }
+.models-required[hidden] { display: none; }
 code { padding: 1px 6px; border-radius: 6px; background: var(--ground); color: var(--ink); font: 12px var(--font); }
 .model {
   display: grid;

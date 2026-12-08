@@ -2,7 +2,7 @@ import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, nativeTheme, scre
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { createPlayer, E2eSource, play, prepareAudio } from './e2e'
-import { Downloader, loadManifest, status as modelStatus } from './models'
+import { Downloader, loadManifest, missingRequired, status as modelStatus } from './models'
 import { defaultServerArgs, printPaths, Services } from './services'
 import { AppSettings, loadGlossary, loadSettings, saveGlossary, saveSettings } from './settings'
 
@@ -181,7 +181,14 @@ function setupIpc(): void {
   })
   ipcMain.on('overlay:lines', (_e, lines) => send(overlay, 'overlay:lines', lines))
   ipcMain.handle('models:list', () => ({ dir: modelsDir, models: modelStatus(modelsDir) }))
-  ipcMain.handle('models:download', (_e, id: string) => {
+  let downloadShot = false
+  ipcMain.handle('models:download', async (_e, id: string) => {
+    // 通しのテストの画面の確認：最初にダウンロードを始めたときのモデルの画面を残す
+    const shot = process.env.JAEN_LIVE_E2E_SHOT
+    if (shot && main && !downloadShot) {
+      downloadShot = true
+      writeFileSync(`${shot}-download.png`, (await main.webContents.capturePage()).toPNG())
+    }
     const entry = loadManifest().find((m) => m.id === id)
     if (entry) void downloader.download(modelsDir, entry)
   })
@@ -258,7 +265,13 @@ app.whenReady().then(async () => {
     const args = JSON.parse(process.env.JAEN_LIVE_E2E_ARGS) as string[]
     if (args.length) settings = { ...settings, serverArgs: args }
   }
-  downloader = new Downloader((progress) => send(main, 'models:progress', progress))
+  downloader = new Downloader((progress) => {
+    send(main, 'models:progress', progress)
+    // 必須のモデルを待っていたなら、揃ったところで起動する
+    if (progress.done && services.state.sidecar.state === 'waiting' && !missingRequired(modelsDir).length) {
+      void services.apply(settings)
+    }
+  })
   modelsDir = await resolveModelsDir()
   services = new Services(
     settings,
@@ -267,6 +280,10 @@ app.whenReady().then(async () => {
       logBuffer.push([source, line])
       if (logBuffer.length > LOG_LINES) logBuffer.shift()
       send(main, 'log', source, line)
+    },
+    () => {
+      const missing = missingRequired(modelsDir)
+      return missing.length ? `必須のモデルがありません：${missing.map((m) => m.label).join('、')}` : null
     },
   )
   if (e2eAudio && e2eSource === 'system') e2ePlayer = createPlayer(e2eAudio.path)

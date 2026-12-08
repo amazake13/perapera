@@ -27,6 +27,7 @@ export interface ModelEntry {
 }
 
 export interface ModelStatus extends ModelEntry {
+  required: boolean // この OS の既定の設定で使う
   total: number
   present: number // 揃っているバイト数（asset を除く）
   ready: boolean
@@ -61,17 +62,26 @@ function fileReady(dir: string, file: ModelFile): boolean {
   return file.size === undefined ? size >= 0 : size === file.size
 }
 
+export function isRequired(entry: ModelEntry, platform: string = process.platform): boolean {
+  return !(Array.isArray(entry.optional) ? entry.optional.includes(platform) : entry.optional)
+}
+
 export function status(dir: string): ModelStatus[] {
   return loadManifest().map((entry) => {
     const weights = entry.files.filter((f) => !f.asset)
     return {
       ...entry,
+      required: isRequired(entry),
       total: weights.reduce((sum, f) => sum + (f.size ?? 0), 0),
       present: weights.filter((f) => fileReady(dir, f)).reduce((sum, f) => sum + (f.size ?? 0), 0),
       ready: entry.files.every((f) => fileReady(dir, f)),
       canDownload: weights.every((f) => f.url),
     }
   })
+}
+
+export function missingRequired(dir: string): ModelStatus[] {
+  return status(dir).filter((m) => m.required && !m.ready)
 }
 
 async function sha256(path: string): Promise<string> {

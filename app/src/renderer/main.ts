@@ -176,7 +176,15 @@ async function runE2e(): Promise<void> {
   e2e = { settled: [], translations: [], running: false }
   // モデルの準備ができたら WAV を流す。流し終わると stop → flush、flushed で書き出して終わる
   // mic / system：入力を開いてから、WAV（前後に無音を足したもの）の長さだけ待って止める
+  // 必須のモデルがない（初めて起動したとき）：開いたモデルの画面で「まとめてダウンロード」を押す（人と同じ流れ）
+  let downloadClicked = false
   const timer = setInterval(() => {
+    const download = $<HTMLButtonElement>('models-required-download')
+    if (services.sidecar.state === 'waiting' && !downloadClicked && !$('models-required').hidden && !download.disabled) {
+      downloadClicked = true
+      log('app', 'e2e: 必須のモデルをまとめてダウンロード')
+      download.click()
+    }
     if (!modelReady || !socket || socket.readyState !== WebSocket.OPEN) return
     clearInterval(timer)
     selectKind(file.source)
@@ -333,7 +341,12 @@ function introElement(): HTMLElement[] {
   element.append(ja, mark, en)
   const hint = document.createElement('p')
   hint.className = 'intro-hint'
-  hint.textContent = modelReady ? '左上の「開始」を押すと、聞き取りを始めます' : 'モデルを読み込んでいます。終わると「開始」を押せます'
+  hint.textContent =
+    services.sidecar.state === 'waiting'
+      ? 'はじめに、右上の「…」→「モデル」で必須のモデルをダウンロードしてください'
+      : modelReady
+        ? '左上の「開始」を押すと、聞き取りを始めます'
+        : 'モデルを読み込んでいます。終わると「開始」を押せます'
   return [element, hint]
 }
 
@@ -375,6 +388,7 @@ function seconds(values: number[]): string {
 const SIDECAR_TEXT: Record<string, [string, Tone]> = {
   starting: ['起動中', 'warn'], running: ['起動中', 'warn'], listening: ['動いています', 'ok'],
   restarting: ['起動し直しています', 'bad'], stopped: ['止まっています', 'bad'], failed: ['起動できません', 'bad'],
+  waiting: ['モデルを待っています', 'warn'],
 }
 const LLAMA_TEXT: Record<string, [string, Tone]> = {
   starting: ['起動中', 'warn'], running: ['読み込み中', 'warn'], ready: ['動いています', 'ok'],
@@ -392,7 +406,8 @@ function renderStatus(): void {
   $('lat-settle').textContent = seconds(settleLatencies)
   $('lat-mt').textContent = seconds(mtLatencies)
   let summary: [string, Tone]
-  if (sidecarTone === 'bad') summary = [`聞き取りの処理が${sidecarText}`, 'bad']
+  if (services.sidecar.state === 'waiting') summary = ['モデルをダウンロードしてください', 'warn']
+  else if (sidecarTone === 'bad') summary = [`聞き取りの処理が${sidecarText}`, 'bad']
   else if (modelState.tone === 'bad') summary = [modelState.text, 'bad']
   else if (settings?.translate !== false && llamaTone === 'bad') summary = [`翻訳が${llamaText}`, 'bad']
   else if (!modelReady) summary = ['準備しています', 'warn']
@@ -412,7 +427,10 @@ function hideBanner(): void {
 }
 
 function renderServices(state: ServiceState): void {
+  // 必須のモデルが足りなくて待ちに入ったら、モデルの画面を開く（初めて起動したときなど）
+  const nowWaiting = state.sidecar.state === 'waiting' && services.sidecar.state !== 'waiting'
   services = state
+  if (nowWaiting) openModels()
   if (state.sidecar.detail) log('app', state.sidecar.detail)
   if (state.llama.detail) log('app', state.llama.detail)
   if (state.sidecar.state === 'listening' && state.sidecar.port) connect(state.sidecar.port)
@@ -630,8 +648,7 @@ function modelElement(model: ModelStatus): HTMLElement {
   const name = document.createElement('div')
   name.className = 'model-name'
   name.textContent = model.label
-  const optional = Array.isArray(model.optional) ? model.optional.includes(window.jaen.platform) : model.optional
-  if (optional) name.append(Object.assign(document.createElement('small'), { textContent: '任意' }))
+  if (!model.required) name.append(Object.assign(document.createElement('small'), { textContent: '任意' }))
   const meta = document.createElement('div')
   meta.className = 'model-meta'
   const license = document.createElement('a')
@@ -678,6 +695,30 @@ async function renderModels(): Promise<void> {
   const { dir, models } = await window.jaen.listModels()
   $('models-dir').textContent = dir
   $('model-list').replaceChildren(...models.map(modelElement))
+  const missing = models.filter((m) => m.required && !m.ready)
+  const block = $('models-required')
+  block.hidden = !missing.length
+  if (!missing.length) return
+  const left = missing.reduce((sum, m) => sum + m.total - m.present, 0)
+  $('models-required-text').textContent =
+    `必須のモデルが${missing.length}つ足りません（あと ${megabytes(left)}）。落とし終わると、自動で読み込みます。`
+  const download = $<HTMLButtonElement>('models-required-download')
+  const startable = missing.filter((m) => m.canDownload && !progress.has(m.id))
+  download.disabled = !startable.length
+  download.textContent = startable.length ? '必須のモデルをまとめてダウンロード' : 'ダウンロードしています'
+  download.onclick = () => {
+    for (const m of startable) {
+      progress.set(m.id, { id: m.id, file: '', received: m.present, total: m.total })
+      void window.jaen.downloadModel(m.id)
+    }
+    void renderModels()
+  }
+}
+
+function openModels(): void {
+  void renderModels()
+  const dialog = $<HTMLDialogElement>('models')
+  if (!dialog.open) dialog.showModal()
 }
 
 // -- 画面の確認（scripts/shot.mjs）---------------------------------------------------
@@ -745,10 +786,7 @@ async function init(): Promise<void> {
   $('settings-open').onclick = fromMenu(openSettings)
   $('settings-apply').onclick = () => void applySettings()
   $('glossary-open').onclick = fromMenu(openGlossary)
-  $('models-open').onclick = fromMenu(() => {
-    void renderModels()
-    $<HTMLDialogElement>('models').showModal()
-  })
+  $('models-open').onclick = fromMenu(openModels)
   $('models-dir-change').onclick = async () => {
     await window.jaen.chooseModelsDir()
     void renderModels()

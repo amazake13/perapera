@@ -1,7 +1,8 @@
 # Windows のインストーラー（perapera-Setup-<version>.exe）を作る（ステップ12）。
 # - サイドカー：配る分だけの Python 環境（onnx・server）から PyInstaller で1フォルダにまとめる（tools/dist/build_sidecar.py）
 # - アプリ：electron-builder の NSIS（ユーザーごとに入れる。管理者の権限は要らない）。署名はしない
-# - 確かめる：黙って入れて（/S）、入れたアプリを Windows の既定の設定のまま起動し、短い英語の WAV で確定と訳が出るか
+# - 確かめる：黙って入れて（/S）、入れたアプリを初めて起動したときと同じ状態（モデルなし）で、アプリの画面から必須のモデルを
+#   落とし、そのまま既定の設定で短い英語の WAV を流して確定と訳が出るか
 # できたものは下書き（draft）のリリースに置く（公開はユーザーが決める）。
 name: package-win
 
@@ -54,16 +55,15 @@ jobs:
           if (-not $app) { throw "perapera.exe not found under $env:LOCALAPPDATA\Programs" }
           $app.FullName
           "APP_EXE=$($app.FullName)" >> $env:GITHUB_ENV
-      - name: Models (the Windows defaults, from the app's model list)
-        run: uv run --no-sync python tools/fetch_models.py silero-vad haas-onnx parakeet-onnx ecapa-onnx cat-translate-0.8b --dest models
-      - name: Installed app with a WAV (default settings, translated)
+      - name: First run of the installed app (no models; download them in the app, then a WAV)
         working-directory: app
         shell: bash
         env:
-          JAEN_LIVE_MODELS: ${{ github.workspace }}/models
           JAEN_LIVE_SHOT_SETTINGS: '{"translate":true}'
         run: |
-          # 引数を渡さない＝アプリの既定（configs/win-onnx.yaml：ECAPA で日英、INT8、翻訳は CAT 0.8b）
+          # 初めて入れた人と同じ：データフォルダは空（e2e.mjs が新しく作る）、JAEN_LIVE_MODELS もない。
+          # アプリは必須のモデルが足りないので待ち、モデルの画面を開く → 「まとめてダウンロード」（e2e が押す）→
+          # 落とし終わると自動で起動 → 引数なし＝既定の設定（configs/win-onnx.yaml：ECAPA で日英、INT8、翻訳は CAT 0.8b）で WAV を流す
           JAEN_LIVE_E2E_APP="$APP_EXE" node scripts/e2e.mjs ../tests/assets/en_short.wav ../installed.jsonl
           cd ..
           uv run --no-sync python tools/check_short_wav.py installed.jsonl tests/assets/en_short.json --max-wer 25

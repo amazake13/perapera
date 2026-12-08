@@ -89,9 +89,16 @@ export class Services {
     private settings: AppSettings,
     private readonly notify: (state: ServiceState) => void,
     private readonly log: (source: string, line: string) => void,
+    // 起動を待つ理由（必須のモデルが足りないなど）。あれば起動せずに waiting にする
+    private readonly waitReason: () => string | null = () => null,
   ) {}
 
   async start(): Promise<void> {
+    const reason = this.waitReason()
+    if (reason) {
+      this.update('sidecar', { state: 'waiting', port: undefined, detail: reason })
+      return
+    }
     if (this.settings.translate) await this.startLlama()
     await this.startSidecar()
   }

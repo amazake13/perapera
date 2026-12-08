@@ -145,13 +145,27 @@ function flushedLine(event: Record<string, unknown>): string {
 
 const QUIET_DBFS = -50 // これより小さい音しか来ないなら、音が届いていない（ふつうの声は最大 -30〜-6 dBFS ほど）
 
+// OS のマイクの許可（systemPreferences.getMediaAccessStatus）。Windows の denied / restricted は、Electron が
+// DeviceAccessInformation の DeniedByUser / DeniedBySystem を写したもの（electron_api_system_preferences_win.cc）。
+// デスクトップアプリで本当に録れないかまでは確かめていないので、止めずに、音が来ないときの案内にだけ使う
+let micAccess = 'unknown'
+
+function noSoundAdvice(): string {
+  if (kind === 'mic' && (micAccess === 'denied' || micAccess === 'restricted')) {
+    return window.jaen.platform === 'win32'
+      ? 'Windows でマイクが許可されていません。設定 → プライバシーとセキュリティ → マイク で「マイクへのアクセス」と「デスクトップ アプリがマイクにアクセスできるようにする」をオンにしてください'
+      : 'マイクが許可されていません。システム設定 → プライバシーとセキュリティ → マイク で許可してください'
+  }
+  if (kind === 'mic') return '入力のマイクの選び方と、OS のマイクの許可（Windows：設定 → プライバシーとセキュリティ → マイク）を確かめてください'
+  return kind === 'system' ? 'パソコンで音が鳴っているかを確かめてください' : 'WAV に声が入っているかを確かめてください'
+}
+
 function warnAboutInput(event: Record<string, unknown>): void {
   const seconds = Number(event.input_seconds ?? 0)
   const peak = typeof event.input_peak_dbfs === 'number' ? event.input_peak_dbfs : null
   if (seconds < 2 || Number(event.settled ?? 0) > 0) return
   if (peak === null || peak < QUIET_DBFS) {
-    showBanner(`音がほとんど届いていませんでした（${seconds} 秒、最大 ${peak ?? '無音'}${peak === null ? '' : ' dBFS'}）。` +
-      '入力の選び方と、OS のマイクの許可（Windows：設定 → プライバシーとセキュリティ → マイク）を確かめてください')
+    showBanner(`音がほとんど届いていませんでした（${seconds} 秒、最大 ${peak ?? '無音'}${peak === null ? '' : ' dBFS'}）。${noSoundAdvice()}`)
   } else if (event.phrases === 0) {
     showBanner('音は届いていましたが、声として拾えませんでした。マイクに近づくか、入力の音量を上げてみてください')
   }
@@ -176,7 +190,7 @@ function watchQuiet(): void {
     }
     const now = performance.now()
     if (now - startedAt > DEAD_MS && now - Math.max(lastSound, startedAt) > DEAD_MS && !e2e) {
-      showBanner('音が届いていません。入力の選び方と、OS のマイクの許可（Windows：設定 → プライバシーとセキュリティ → マイク）を確かめてください')
+      showBanner(`音が届いていません。${noSoundAdvice()}`)
       lastSound = now // 次に知らせるのは、また DEAD_MS たってから
     }
   }, 1000)
@@ -197,11 +211,9 @@ async function start(): Promise<void> {
   }
   try {
     if (kind === 'mic') {
-      if (!(await window.jaen.askMicrophone())) {
-        throw new Error(window.jaen.platform === 'win32'
-          ? 'マイクの使用が許可されていません（設定 → プライバシーとセキュリティ → マイク で「デスクトップ アプリにマイクへのアクセスを許可する」をオンにしてください）'
-          : 'マイクの使用が許可されていません（システム設定のプライバシーで許可してください）')
-      }
+      if (!(await window.jaen.askMicrophone())) throw new Error('マイクの使用が許可されていません（システム設定のプライバシーで許可してください）')
+      micAccess = (await window.jaen.mediaStatus()).microphone
+      log('app', `マイクの許可（OS）：${micAccess}`)
       source = await startMic(micDevice ?? undefined, handlers)
     } else if (kind === 'system') {
       source = await startSystem(handlers)

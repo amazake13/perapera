@@ -170,10 +170,7 @@ function setupIpc(): void {
   ipcMain.handle('glossary:get', () => loadGlossary())
   ipcMain.handle('glossary:save', (_e, glossary) => saveGlossary(glossary))
   ipcMain.handle('media:ask-microphone', async () => {
-    if (e2eSource === 'mic') return true // 偽のマイクは OS の許可が要らない
-    // Windows は「デスクトップ アプリにマイクへのアクセスを許可する」の設定を読む（聞くことはできない）。切れていると音が届かない
-    if (process.platform === 'win32') return systemPreferences.getMediaAccessStatus('microphone') !== 'denied'
-    if (process.platform !== 'darwin') return true
+    if (process.platform !== 'darwin' || e2eSource === 'mic') return true // 偽のマイクは OS の許可が要らない
     return systemPreferences.askForMediaAccess('microphone')
   })
   ipcMain.handle('media:status', () => {

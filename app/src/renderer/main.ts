@@ -109,8 +109,11 @@ function handleStatus(event: { state?: string; message?: string; [key: string]: 
     modelReady = false
     const asr = event.asr as { ja: string; en: string }
     const q = event.quantization as { haas: string | null; parakeet: string | null } | null
-    log('app', `読み込み：${event.runtime}、ASR ${asr.ja} / ${asr.en}、言語判定 ${event.lid}` +
-      (q ? `、量子化 Haas ${q.haas ?? 'fp32'}・Parakeet ${q.parakeet ?? 'fp32'}` : '') + `、翻訳 ${event.mt ? 'あり' : 'なし'}`)
+    const line = `読み込み：${event.runtime}、ASR ${asr.ja} / ${asr.en}、言語判定 ${event.lid}` +
+      (q ? `、量子化 Haas ${q.haas ?? 'fp32'}・Parakeet ${q.parakeet ?? 'fp32'}` : '') + `、翻訳 ${event.mt ? 'あり' : 'なし'}`
+    // 繋いだ直後は、サイドカーが直前の状態（last_status）も送るので、同じ「読み込み中」が2回届くことがある
+    if (modelReady || line !== lastLoading) log('app', line)
+    lastLoading = line
     modelState = { tone: 'warn', text: `読み込み中（${asr.ja} / ${asr.en}）` }
   } else if (event.state === 'ready') {
     modelReady = true
@@ -142,6 +145,8 @@ function flushedLine(event: Record<string, unknown>): string {
     `声の区間 ${event.phrases ?? '?'}、確定 ${event.settled ?? '?'}（途中の表示を間引いた回数 ${event.dropped_pending}）`
   )
 }
+
+let lastLoading = ''
 
 const QUIET_DBFS = -50 // これより小さい音しか来ないなら、音が届いていない（ふつうの声は最大 -30〜-6 dBFS ほど）
 

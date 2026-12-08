@@ -52,7 +52,8 @@ NeMo・PyTorch は入れない。onnxruntime と onnxruntime-genai（どちら�
 1. https://github.com/amazake13/perapera/releases/latest から `perapera-Setup-<版>.exe` を落として実行する。
    管理者の権限は要らない（ユーザーごとに `%LOCALAPPDATA%\Programs\jaen-live-app` に入る）。Python・uv・Node.js も要らない。
 2. 署名していないので、初回に「Windows によって PC が保護されました」と出る。「詳細情報」→「実行」で進める。
-3. アプリの「…」→「モデル」で、必須のモデルを「ダウンロード」する（Windows の既定で 2.5 GB：Silero VAD、Haas INT8、Parakeet INT8、ECAPA、CAT-Translate 0.8b）。
+3. 初めて起動すると「モデル」の画面が開くので、「必須のモデルをまとめてダウンロード」を押す（Windows の既定で 2.5 GB：Silero VAD、Haas INT8、
+   Parakeet INT8、ECAPA、CAT-Translate 0.8b）。落とし終わると自動で読み込む。あとから「…」→「モデル」でも開ける。
    どれも公開の URL から落とし、sha256 を確かめる。置き場所は既定でアプリのデータフォルダ（「変える」で選べる）。
 
 インストーラーは GitHub Actions の `package-win.yml`（手動）で作る（サイドカーを PyInstaller で固め、electron-builder の NSIS でまとめる。`docs/step12_report.md`）。

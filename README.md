@@ -47,7 +47,17 @@ uv run --extra nemo --extra lid jaen-live --runtime nemo --input test.wav --lid 
 NeMo・PyTorch は入れない。onnxruntime と onnxruntime-genai（どちらも CPU）と numpy だけで動かす。
 翻訳の既定は CAT-Translate 0.8b の ONNX（`configs/win-onnx.yaml` の `mt.engine: onnx`。ステップ11）なので、llama-server は要らない。
 
-### アプリを動かす（GitHub・Hugging Face のログインは要らない）
+### アプリを入れる（インストーラー。GitHub・Hugging Face のログインは要らない）
+
+1. https://github.com/amazake13/perapera/releases/latest から `perapera-Setup-<版>.exe` を落として実行する。
+   管理者の権限は要らない（ユーザーごとに `%LOCALAPPDATA%\Programs\jaen-live-app` に入る）。Python・uv・Node.js も要らない。
+2. 署名していないので、初回に「Windows によって PC が保護されました」と出る。「詳細情報」→「実行」で進める。
+3. アプリの「…」→「モデル」で、必須のモデルを「ダウンロード」する（Windows の既定で 2.5 GB：Silero VAD、Haas INT8、Parakeet INT8、ECAPA、CAT-Translate 0.8b）。
+   どれも公開の URL から落とし、sha256 を確かめる。置き場所は既定でアプリのデータフォルダ（「変える」で選べる）。
+
+インストーラーは GitHub Actions の `package-win.yml`（手動）で作る（サイドカーを PyInstaller で固め、electron-builder の NSIS でまとめる。`docs/step12_report.md`）。
+
+### ソースから動かす（開発用）
 
 1. コードを落とす：https://github.com/amazake13/perapera の「Code → Download ZIP」で落として展開する（`git clone` でもよい）。
 2. 道具を入れる（PowerShell）：
@@ -63,8 +73,7 @@ NeMo・PyTorch は入れない。onnxruntime と onnxruntime-genai（どちら�
    npm ci
    npm run dev
    ```
-4. アプリの「…」→「モデル」で、必須のモデルを「ダウンロード」する（Windows の既定で 2.5 GB：Silero VAD、Haas INT8、Parakeet INT8、ECAPA、CAT-Translate 0.8b）。
-   どれも公開の URL から落とし、sha256 を確かめる。置き場所は既定でアプリのデータフォルダ（「変える」で選べる）。
+4. モデルはインストーラーのときと同じく、アプリの「モデル」の画面から落とす。
 
 翻訳を Hy-MT2（llama-server）にするときは、`winget install llama.cpp` で llama-server を入れ、モデルの画面で Hy-MT2 を落とし、
 設定の「翻訳の動かし方」を llama-server にする。llama-server が見つからないときは、「設定 → 詳しい設定 → サイドカーの引数」に

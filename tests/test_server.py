@@ -19,12 +19,14 @@ class FakePipeline:
         self.sinks = sinks
         self.fed: list[np.ndarray] = []
         self.glossary = None
+        self.phrase_count = 0
 
     def feed(self, frame):
         self.fed.append(frame)
 
     def finish(self):
         if self.fed:
+            self.phrase_count += 1
             event = Settled(0, "ja", f"{sum(f.size for f in self.fed)} samples")
             for sink in self.sinks:
                 sink(event)
@@ -76,7 +78,14 @@ def test_audio_flush_glossary_and_config(monkeypatch):
         await client.send(json.dumps({"type": "flush"}))
         settled = await until(lambda e: e["type"] == "settled")
         assert settled["text"] == "640 samples"
-        await until(lambda e: e.get("state") == "flushed")
+        flushed = await until(lambda e: e.get("state") == "flushed")
+        # 入力の様子（文字が出ないときの手がかり）：0..319 の Int16 が2回。最大 319/32768
+        assert flushed["input_seconds"] == 0.04
+        assert flushed["input_peak_dbfs"] == round(20 * np.log10(319 / 32768), 1)
+        assert flushed["phrases"] == 1 and flushed["settled"] == 1
+        await client.send(json.dumps({"type": "flush"}))
+        empty = await until(lambda e: e.get("state") == "flushed")
+        assert empty["input_seconds"] == 0 and empty["input_peak_dbfs"] is None and empty["phrases"] == 0
         await client.send(json.dumps({"type": "glossary", "terms": [{"ja": "シントラ", "en": "Sintra"}]}))
         assert (await until(lambda e: e.get("state") == "glossary"))["terms"] == 1
         await client.send(json.dumps({"type": "config", "set": {"lang": "en"}}))

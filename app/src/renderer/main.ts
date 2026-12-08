@@ -45,6 +45,7 @@ function connect(port: number): void {
   ws.onclose = () => {
     if (socket !== ws) return
     socket = null
+    if (source) interrupt()
     modelReady = false
     modelState = { tone: 'bad', text: '聞き取りの処理と切れました' }
     updateControls()
@@ -104,20 +105,26 @@ function dropRejectedOverrides(): void {
 
 function handleStatus(event: { state?: string; message?: string; [key: string]: unknown }): void {
   if (event.state === 'loading') {
+    if (source) interrupt()
     modelReady = false
     const asr = event.asr as { ja: string; en: string }
+    const q = event.quantization as { haas: string | null; parakeet: string | null } | null
+    log('app', `読み込み：${event.runtime}、ASR ${asr.ja} / ${asr.en}、言語判定 ${event.lid}` +
+      (q ? `、量子化 Haas ${q.haas ?? 'fp32'}・Parakeet ${q.parakeet ?? 'fp32'}` : '') + `、翻訳 ${event.mt ? 'あり' : 'なし'}`)
     modelState = { tone: 'warn', text: `読み込み中（${asr.ja} / ${asr.en}）` }
   } else if (event.state === 'ready') {
     modelReady = true
     modelState = { tone: 'ok', text: '準備完了' }
     memory = `${Number(event.memory_gb).toFixed(1)} GB`
-    hideBanner()
+    log('app', `準備完了：${event.load_seconds} 秒、メモリ ${memory}`)
+    if (!bannerSticky) hideBanner()
   } else if (event.state === 'error') {
     modelState = { tone: 'bad', text: 'エラー' }
     showBanner(String(event.message))
     if (e2e) void window.jaen.e2eDone({ ...e2e, error: String(event.message) }) // 通しのテストは待ち続けずに失敗で終わる
   } else if (event.state === 'flushed') {
-    log('app', `flushed (dropped pending ${event.dropped_pending})`)
+    log('app', flushedLine(event))
+    if (!e2e) warnAboutInput(event)
     if (e2e?.running) void window.jaen.e2eDone(e2e)
   } else if (event.message) {
     log('server', String(event.message))
@@ -127,11 +134,62 @@ function handleStatus(event: { state?: string; message?: string; [key: string]: 
 
 // -- input ------------------------------------------------------------------------
 
+// 文字が出ないときの手がかり：止めたとき（flush）に、サイドカーが受け取った音の様子をログに残す
+function flushedLine(event: Record<string, unknown>): string {
+  const db = (v: unknown) => (typeof v === 'number' ? `${v} dBFS` : '無音')
+  return (
+    `区切り：入力 ${event.input_seconds ?? '?'} 秒、音量 最大 ${db(event.input_peak_dbfs)}・平均 ${db(event.input_rms_dbfs)}、` +
+    `声の区間 ${event.phrases ?? '?'}、確定 ${event.settled ?? '?'}（途中の表示を間引いた回数 ${event.dropped_pending}）`
+  )
+}
+
+const QUIET_DBFS = -50 // これより小さい音しか来ないなら、音が届いていない（ふつうの声は最大 -30〜-6 dBFS ほど）
+
+function warnAboutInput(event: Record<string, unknown>): void {
+  const seconds = Number(event.input_seconds ?? 0)
+  const peak = typeof event.input_peak_dbfs === 'number' ? event.input_peak_dbfs : null
+  if (seconds < 2 || Number(event.settled ?? 0) > 0) return
+  if (peak === null || peak < QUIET_DBFS) {
+    showBanner(`音がほとんど届いていませんでした（${seconds} 秒、最大 ${peak ?? '無音'}${peak === null ? '' : ' dBFS'}）。` +
+      '入力の選び方と、OS のマイクの許可（Windows：設定 → プライバシーとセキュリティ → マイク）を確かめてください')
+  } else if (event.phrases === 0) {
+    showBanner('音は届いていましたが、声として拾えませんでした。マイクに近づくか、入力の音量を上げてみてください')
+  }
+}
+
+// 聞いている間に音がずっと来ないときも知らせる（止めるまで待たせない）。黙っているだけで出ないよう、
+// ほぼデジタルの無音（部屋の雑音よりずっと小さい）が続いたときだけ
+const DEAD_DBFS = -70
+const DEAD_MS = 8000
+let lastSound = 0
+let quietTimer: number | null = null
+
+function watchQuiet(): void {
+  const startedAt = performance.now()
+  lastSound = 0
+  if (quietTimer !== null) clearInterval(quietTimer)
+  quietTimer = window.setInterval(() => {
+    if (!source) {
+      clearInterval(quietTimer!)
+      quietTimer = null
+      return
+    }
+    const now = performance.now()
+    if (now - startedAt > DEAD_MS && now - Math.max(lastSound, startedAt) > DEAD_MS && !e2e) {
+      showBanner('音が届いていません。入力の選び方と、OS のマイクの許可（Windows：設定 → プライバシーとセキュリティ → マイク）を確かめてください')
+      lastSound = now // 次に知らせるのは、また DEAD_MS たってから
+    }
+  }, 1000)
+}
+
 async function start(): Promise<void> {
   const handlers = {
     onFrame: (pcm: ArrayBuffer) => send(pcm),
     // 声の大きさで、開始ボタンの点がふくらむ
-    onLevel: (rms: number) => $('level').style.setProperty('--level', String(0.7 + Math.min(1, Math.sqrt(rms) * 2.5))),
+    onLevel: (rms: number) => {
+      if (rms > 10 ** (DEAD_DBFS / 20)) lastSound = performance.now()
+      $('level').style.setProperty('--level', String(0.7 + Math.min(1, Math.sqrt(rms) * 2.5)))
+    },
     onEnded: (reason: string | null) => {
       stop(reason === null)
       if (reason) showBanner(reason)
@@ -139,7 +197,11 @@ async function start(): Promise<void> {
   }
   try {
     if (kind === 'mic') {
-      if (!(await window.jaen.askMicrophone())) throw new Error('マイクの使用が許可されていません（システム設定のプライバシーで許可してください）')
+      if (!(await window.jaen.askMicrophone())) {
+        throw new Error(window.jaen.platform === 'win32'
+          ? 'マイクの使用が許可されていません（設定 → プライバシーとセキュリティ → マイク で「デスクトップ アプリにマイクへのアクセスを許可する」をオンにしてください）'
+          : 'マイクの使用が許可されていません（システム設定のプライバシーで許可してください）')
+      }
       source = await startMic(micDevice ?? undefined, handlers)
     } else if (kind === 'system') {
       source = await startSystem(handlers)
@@ -148,6 +210,7 @@ async function start(): Promise<void> {
       source = await startWav(wavFile, handlers)
     }
     hideBanner()
+    watchQuiet()
   } catch (e) {
     source = null
     showBanner(`音を聞き取れません：${e instanceof Error ? e.message : e}`)
@@ -198,6 +261,12 @@ async function runE2e(): Promise<void> {
       setTimeout(() => source && stop(), (file.seconds + 0.5) * 1000)
     })
   }, 200)
+}
+
+// 聞いている途中で、モデルの読み込み直し（設定の変更など）が始まったとき。読み込みの間の音は聞き取れないので止める
+function interrupt(): void {
+  stop(false)
+  showBanner('モデルを読み込み直すので、聞き取りを止めました。準備ができたら、もう一度「開始」を押してください', true)
 }
 
 function stop(flush = true): void {
@@ -417,13 +486,18 @@ function renderStatus(): void {
   $('status').dataset.tone = summary[1]
 }
 
-function showBanner(text: string): void {
+// sticky：モデルの準備ができても消さない（もう一度「開始」を押してほしいときなど）
+let bannerSticky = false
+
+function showBanner(text: string, sticky = false): void {
   $('banner-text').textContent = text
   $('banner').hidden = false
+  bannerSticky = sticky
 }
 
 function hideBanner(): void {
   $('banner').hidden = true
+  bannerSticky = false
 }
 
 function renderServices(state: ServiceState): void {

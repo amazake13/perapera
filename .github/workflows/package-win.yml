@@ -2,7 +2,8 @@
 # - サイドカー：配る分だけの Python 環境（onnx・server）から PyInstaller で1フォルダにまとめる（tools/dist/build_sidecar.py）
 # - アプリ：electron-builder の NSIS（ユーザーごとに入れる。管理者の権限は要らない）。署名はしない
 # - 確かめる：黙って入れて（/S）、入れたアプリを初めて起動したときと同じ状態（モデルなし）で、アプリの画面から必須のモデルを
-#   落とし、そのまま既定の設定で短い英語の WAV を流して確定と訳が出るか
+#   落とし、そのまま既定の設定で短い英語の WAV を流して確定と訳が出るか。
+#   続けて、入力（WAV・疑似のマイク・疑似のシステム音声）× 量子化（INT8・fp32）で同じ WAV を流す（tools/dist/check_inputs.sh）
 # できたものは下書き（draft）のリリースに置く（公開はユーザーが決める）。
 name: package-win
 
@@ -68,6 +69,11 @@ jobs:
           cd ..
           uv run --no-sync python tools/check_short_wav.py installed.jsonl tests/assets/en_short.json --max-wer 25
           python -c "import json; t=[json.loads(l) for l in open('installed.translations.jsonl', encoding='utf-8')]; [print(x['src'], '->', x['tgt']) for x in t]; assert t and all(x['tgt'].strip() for x in t), 'no translation'"
+      - name: Models for the input checks (Windows defaults and the fp32 encoders)
+        run: uv run --no-sync python tools/fetch_models.py silero-vad haas-onnx parakeet-onnx ecapa-onnx cat-translate-0.8b haas-onnx-fp32 parakeet-onnx-fp32 --dest models
+      - name: Inputs x quantization
+        shell: bash
+        run: bash tools/dist/check_inputs.sh "$APP_EXE" "$(cygpath -m "$PWD/models")" inputs
       - name: Upload the installer to a draft release
         shell: bash
         env:
@@ -86,6 +92,7 @@ jobs:
           name: package-win
           path: |
             installed*
+            inputs/
             app/release/builder-debug.yml
             app/sidecar/jaen-live-server/licenses/packages.txt
           if-no-files-found: ignore

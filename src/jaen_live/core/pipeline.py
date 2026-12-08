@@ -142,6 +142,11 @@ class Pipeline:
         self._native: _NativeState | None = None
         self.finished_records: list[PhraseRecord] = []
 
+    @property
+    def phrase_count(self) -> int:
+        """区切ったフレーズ（声の区間）の数。"""
+        return self._phrase_id
+
     # -- input ------------------------------------------------------------------
 
     def feed(self, frame: np.ndarray) -> None:

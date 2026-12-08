@@ -23,6 +23,7 @@ import asyncio
 import copy
 import json
 import logging
+import math
 import queue
 import sys
 import threading
@@ -32,13 +33,38 @@ from typing import Any
 import numpy as np
 
 from jaen_live import config as cfg
-from jaen_live.core.events import Event, Status
+from jaen_live.core.events import Event, Settled, Status
 
 log = logging.getLogger("jaen_live.server")
 
 
 def _dumps(data: Any) -> str:
     return json.dumps(data, ensure_ascii=False, default=str)
+
+
+class InputStats:
+    """flush（入力の区切り）ごとの入力の様子。文字が出ないときに、音が届いているか・声として拾えたかを見分ける。"""
+
+    def __init__(self, phrases: int = 0):
+        self.samples = 0
+        self.peak = 0.0
+        self.sumsq = 0.0
+        self.phrases0 = phrases
+        self.settled = 0
+
+    def add(self, audio: np.ndarray) -> None:
+        if audio.size:
+            self.samples += audio.size
+            self.peak = max(self.peak, float(np.abs(audio).max()))
+            self.sumsq += float(np.dot(audio, audio))
+
+    def summary(self, phrases: int) -> dict:
+        def dbfs(x: float) -> float | None:
+            return round(20 * math.log10(x), 1) if x > 0 else None
+
+        return {"input_seconds": round(self.samples / 16000, 2), "input_peak_dbfs": dbfs(self.peak),
+                "input_rms_dbfs": dbfs(math.sqrt(self.sumsq / self.samples)) if self.samples else None,
+                "phrases": phrases - self.phrases0, "settled": self.settled}
 
 
 class Engine:
@@ -51,6 +77,7 @@ class Engine:
         self.translator = None
         self.mt_server = None
         self.glossary = None  # クライアントから受け取った用語集（Glossary）
+        self.input = InputStats()
         self._queue: queue.Queue = queue.Queue()
         self._thread = threading.Thread(target=self._run, name="engine", daemon=True)
 
@@ -80,6 +107,7 @@ class Engine:
                 break
             if kind == "audio":
                 if self.core is not None:
+                    self.input.add(payload)
                     self._safe(self.core.pipeline.feed, payload)
                 continue
             self._safe(handlers[kind], payload)
@@ -97,10 +125,13 @@ class Engine:
         from jaen_live.metrics.memory import current_bytes
 
         c = self.config
+        quantization = ({name: c["onnx"][name]["quantization"] for name in ("haas", "parakeet")}
+                        if c["runtime"] == "onnx" else None)
         self.emit(Status({"state": "loading", "runtime": c["runtime"], "lid": c["lid"],
-                          "asr": {"ja": c["asr"]["ja"], "en": c["asr"]["en"]}, "mt": c["mt"]["enabled"]}))
+                          "asr": {"ja": c["asr"]["ja"], "en": c["asr"]["en"]}, "quantization": quantization,
+                          "mt": c["mt"]["enabled"]}))
         started = time.monotonic()
-        sinks = [self.emit]
+        sinks = [self._sink]
         if c["mt"]["enabled"]:
             self.translator, self.mt_server = make_translator(c, [self.emit])
             if self.glossary is not None:
@@ -119,6 +150,7 @@ class Engine:
         if self.translator:
             self.translator.start()
         self.core = core
+        self.input = InputStats(core.pipeline.phrase_count)
         self.emit(Status({"state": "ready", "load_seconds": round(time.monotonic() - started, 2),
                           "memory_gb": round((current_bytes() or 0) / 1e9, 3), "languages": list(core.asr)}))
 
@@ -141,7 +173,14 @@ class Engine:
         self.core.pipeline.finish()
         if self.translator is not None:
             self.translator.flush()
-        self.emit(Status({"state": "flushed", "dropped_pending": self.core.worker.dropped}))
+        phrases = self.core.pipeline.phrase_count
+        self.emit(Status({"state": "flushed", "dropped_pending": self.core.worker.dropped, **self.input.summary(phrases)}))
+        self.input = InputStats(phrases)
+
+    def _sink(self, event) -> None:
+        if isinstance(event, Settled) and event.text:
+            self.input.settled += 1
+        self.emit(event)
 
     def _reconfigure(self, changes: dict | None) -> None:
         from jaen_live.core.app import check_config

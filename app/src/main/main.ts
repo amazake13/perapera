@@ -25,6 +25,12 @@ if (e2eAudio && e2eSource === 'mic') {
   // その中身を WAV にする。--use-fake-device-for-media-stream では macOS で音声スレッドが止まった
   app.commandLine.appendSwitch('disable-audio-input')
   app.commandLine.appendSwitch('use-file-for-fake-audio-capture', `${e2eAudio.path}%noloop`)
+  // 録音の装置が1つもない PC（CI の Windows）では、装置の一覧が空で getUserMedia が「Requested device not found」になる。
+  // このスイッチで一覧を偽の装置にする（content/browser/renderer_host/media/media_devices_manager.cc の GetFakeAudioDevices）
+  if (process.platform !== 'darwin') app.commandLine.appendSwitch('use-fake-device-for-media-stream')
+  // 偽のマイクは音声のプロセスの中で WAV を読む。そのプロセスのサンドボックス（Mac・Windows で既定で有効。
+  // content_features.cc の kAudioServiceSandbox）では読めず、無音になった（simple_sources.cc の FileSource は読めないと 0 フレーム）
+  app.commandLine.appendSwitch('disable-features', 'AudioServiceSandbox')
 }
 
 // モデルのフォルダ：設定 → Python の既定（あれば）→ アプリのデータフォルダ
@@ -164,7 +170,10 @@ function setupIpc(): void {
   ipcMain.handle('glossary:get', () => loadGlossary())
   ipcMain.handle('glossary:save', (_e, glossary) => saveGlossary(glossary))
   ipcMain.handle('media:ask-microphone', async () => {
-    if (process.platform !== 'darwin' || e2eSource === 'mic') return true // 偽のマイクは OS の許可が要らない
+    if (e2eSource === 'mic') return true // 偽のマイクは OS の許可が要らない
+    // Windows は「デスクトップ アプリにマイクへのアクセスを許可する」の設定を読む（聞くことはできない）。切れていると音が届かない
+    if (process.platform === 'win32') return systemPreferences.getMediaAccessStatus('microphone') !== 'denied'
+    if (process.platform !== 'darwin') return true
     return systemPreferences.askForMediaAccess('microphone')
   })
   ipcMain.handle('media:status', () => {

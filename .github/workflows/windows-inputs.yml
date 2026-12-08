@@ -1,7 +1,6 @@
 # 公開したインストーラーを Windows に入れ、入力（WAV・マイク・システム音声）と量子化（INT8・fp32）の組み合わせで
 # 文字起こしと訳が出るかを見る（ステップ12。ユーザーの「なんか文字起こしされないわ / Fp32でやった」の再現）。
-# マイクとシステム音声は疑似（app/src/main/e2e.ts）：getUserMedia / getDisplayMedia から先は本物と同じ経路を通るが、
-# OS の録音（WASAPI・loopback）と許可は通らない。どれかが落ちても残りは流し、最後にまとめて判定する。
+# 中身は tools/dist/check_inputs.sh（package-win.yml も、作ったインストーラーで同じ確認をする）。
 name: windows-inputs
 
 on:
@@ -45,33 +44,10 @@ jobs:
         run: uv run --no-sync python tools/fetch_models.py silero-vad haas-onnx parakeet-onnx ecapa-onnx cat-translate-0.8b haas-onnx-fp32 parakeet-onnx-fp32 --dest models
       - name: Inputs x quantization
         shell: bash
-        run: |
-          MODELS=$(cygpath -m "$PWD/models")
-          status=0
-          for quant in int8 fp32; do
-            for source in wav mic system; do
-              name=$source-$quant
-              # 設定の画面で変えたときと同じ：overrides（fp32 は quantization を null に）
-              SETTINGS=$(python -c "import json,sys; q=None if sys.argv[2]=='fp32' else 'int8'; print(json.dumps({'translate': True, 'modelsDir': sys.argv[1], 'overrides': {'onnx.haas.quantization': q, 'onnx.parakeet.quantization': q}}))" "$MODELS" $quant)
-              echo "== $name: $SETTINGS"
-              (cd app && JAEN_LIVE_E2E_APP="$APP_EXE" JAEN_LIVE_E2E_SOURCE=$source JAEN_LIVE_SHOT_SETTINGS="$SETTINGS" JAEN_LIVE_E2E_TIMEOUT=300 \
-                node scripts/e2e.mjs ../tests/assets/en_short.wav ../$name.jsonl > ../$name.log 2>&1) || echo "e2e exit $? ($name)"
-              grep -a -E '\[app\]|\[server\]|rror' $name.log | tail -8
-              if [ -s $name.jsonl ]; then
-                uv run --no-sync python tools/check_short_wav.py $name.jsonl tests/assets/en_short.json --max-wer 25 || status=1
-                echo "translations: $(wc -l < $name.translations.jsonl)"
-              else
-                echo "NO SETTLED TEXT ($name)"; status=1
-              fi
-            done
-          done
-          exit $status
+        run: bash tools/dist/check_inputs.sh "$APP_EXE" "$(cygpath -m "$PWD/models")" inputs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: windows-inputs
-          path: |
-            *.log
-            *.jsonl
-            *.png
+          path: inputs/
           if-no-files-found: ignore

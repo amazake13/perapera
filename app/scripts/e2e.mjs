@@ -4,7 +4,7 @@
 // 環境変数 JAEN_LIVE_E2E_SOURCE=mic / system で、マイクとシステム音声の経路を疑似的に通す（src/main/e2e.ts）。
 // JAEN_LIVE_E2E_APP にインストールしたアプリの実行ファイルを指すと、開発中の electron の代わりにそれを起動する。
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import electron from 'electron'
@@ -27,4 +27,7 @@ const installed = process.env.JAEN_LIVE_E2E_APP
 const result = installed
   ? spawnSync(installed, [`--user-data-dir=${userData}`], { stdio: 'inherit', env })
   : spawnSync(electron, ['.', `--user-data-dir=${userData}`], { stdio: 'inherit', env })
-process.exit(result.status ?? 1)
+// 確定が1つもなければ失敗にする（音が届かない・声として拾えないときも、アプリは flushed まで進んで正常に終わる）
+const settled = existsSync(resolve(out)) ? readFileSync(resolve(out), 'utf8').split('\n').filter(Boolean).length : 0
+if (result.status === 0 && settled === 0) console.error('e2e: 確定が1つもありません')
+process.exit(result.status === 0 && settled === 0 ? 1 : (result.status ?? 1))
